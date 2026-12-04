@@ -3,7 +3,7 @@ config.json, ключ qt; ключ старого окна Tkinter (tk) при �
 import json
 
 import pytest
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication
 
 from sorter import ui_qt
 

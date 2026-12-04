@@ -5,7 +5,7 @@ import os
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
-from PyQt6.QtWidgets import QApplication, QDialog
+from PySide6.QtWidgets import QApplication, QDialog
 
 from sorter import ui_qt, ui_rules, user_rules as ur
 from sorter.config import Config
@@ -98,8 +98,8 @@ def test_word_that_matches_but_moves_nothing_says_so(dialog, monkeypatch):
 def test_enter_in_the_word_field_only_adds_the_word(dialog, monkeypatch):
     """Нашлось в собранном exe: Enter добавлял слово и заодно нажимал
     «Добавить» категорию - кнопки QDialog по умолчанию autoDefault."""
-    from PyQt6.QtCore import Qt
-    from PyQt6.QtTest import QTest
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
     asked = []
     monkeypatch.setattr(ui_rules.QInputDialog, "getText",
                         staticmethod(lambda *a, **k: asked.append(a) or ("", False)))

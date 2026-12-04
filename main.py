@@ -136,7 +136,6 @@ def main() -> None:
     parser.add_argument("--deep", action="store_true",
                         help="переразложить: проверить заново и то, что уже разложено "
                              "по папкам программы (чужие папки не трогаются)")
-    parser.add_argument("--tk", action="store_true", help="старый интерфейс Tkinter")
     args = parser.parse_args()
 
     # `--apply`, `--deep`, `--to3d` осмысленны только в консоли: окно берёт то же
@@ -148,9 +147,6 @@ def main() -> None:
                  or args.deep or args.to3d is not None)
     if wants_cli:
         run_cli(args.path, args.apply, args.to3d, args.deep)
-    elif args.tk:
-        from sorter.ui import launch
-        launch(CONFIG_PATH)
     else:
         from sorter.ui_qt import launch
         launch(CONFIG_PATH)

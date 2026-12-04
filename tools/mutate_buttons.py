@@ -62,19 +62,6 @@ MUTANTS = [
     ("галочка ищет", "sorter/ui_qt.py",
      "self.resort.stateChanged.connect(lambda _: self.refresh_plan())",
      "self.resort.stateChanged.connect(lambda _: self.preview())"),
-    ("Tk: «Очистить» вернулась", "sorter/ui.py",
-     'ttk.Button(top, text="🔍 Найти", command=self.preview)',
-     'ttk.Button(top, text="🧹 Очистить", command=self.refresh_plan).pack(side="right")\n'
-     '        ttk.Button(top, text="🔍 Найти", command=self.preview)'),
-    ("Tk: галочка ищет", "sorter/ui.py",
-     "variable=self.to_3d, command=self.refresh_plan,",
-     "variable=self.to_3d, command=self.preview,"),
-    ("Tk: обновление без плана", "sorter/ui.py",
-     "        if self.plan_state != PLAN_NOT_BUILT:\n            self.preview()",
-     "        if True:\n            self.preview()"),
-    ("Tk: вернулся метод «Очистить»", "sorter/ui.py",
-     "    def refresh_plan(self):",
-     "    def clear_plan(self):\n        self.moves = []\n\n    def refresh_plan(self):"),
     ("совет снова «Очистить»", "sorter/util.py",
      'f"Сначала нажми «{FIND_BUTTON}»."',
      '"Сначала нажми «Очистить»."'),
@@ -84,7 +71,7 @@ MUTANTS = [
 def run_tests() -> int:
     env = dict(os.environ, QT_QPA_PLATFORM="offscreen")
     return subprocess.run(
-        [sys.executable, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider", TEST],
+        [sys.executable, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider", *TEST.split()],
         cwd=ROOT, env=env, stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL).returncode
 

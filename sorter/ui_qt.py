@@ -1,24 +1,24 @@
-"""Интерфейс в стиле Liquid Glass на PyQt6 + системный Acrylic (DWM)."""
+"""Интерфейс в стиле Liquid Glass на PySide6 + системный Acrylic (DWM)."""
 from __future__ import annotations
 
 import os
 import sys
 from pathlib import Path
 
-from PyQt6.QtCore import Qt, QPoint
-from PyQt6.QtGui import QIcon
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import Qt, QPoint
+from PySide6.QtGui import QIcon
+from PySide6.QtWidgets import (
     QApplication, QWidget, QLabel, QPushButton, QCheckBox, QVBoxLayout,
     QHBoxLayout, QTableWidget, QTableWidgetItem, QHeaderView, QMessageBox,
     QLineEdit, QFileDialog, QDialog, QMenu,
 )
 
-from . import tk_window_state, window_geometry
+from . import window_file, window_geometry
 from .config import Config
 from .planner import build_plan, external_3d_warning, Move
 from .mover import apply
 from .util import (PLAN_EMPTY, PLAN_NOT_BUILT, PLAN_NO_FOLDER, listing,
-                   nothing_to_apply, rel_to, report, report_title,
+                   nothing_to_apply, rel_to, report, report_title, shown_path,
                    settings_message)
 from . import history
 from . import user_rules
@@ -57,6 +57,7 @@ QPushButton:pressed { background: rgba(255,255,255,0.28); }
     padding: 4px 10px; font-size: 14px;
 }
 #winbtn:hover { background: rgba(255,255,255,0.18); }
+#emptyHint { color: rgba(255,255,255,0.75); font-size: 14px; padding: 24px; background: transparent; }
 #close:hover { background: rgba(232, 80, 80, 0.85); }
 QLineEdit {
     color: white; background: rgba(255,255,255,0.10);
@@ -70,7 +71,7 @@ QCheckBox::indicator {
     border: 1px solid rgba(255,255,255,0.4);
     background: rgba(255,255,255,0.08);
 }
-QCheckBox::indicator:checked { background: rgba(80, 140, 255, 0.9); }
+QCheckBox::indicator:checked { background: rgba(80, 140, 255, 0.9); image: url(CHECK_SVG); }
 QTableWidget {
     background: transparent; color: rgba(255,255,255,0.9);
     border: 1px solid rgba(255,255,255,0.12); border-radius: 12px;
@@ -86,6 +87,17 @@ QScrollBar:vertical { background: transparent; width: 10px; margin: 2px; }
 QScrollBar::handle:vertical { background: rgba(255,255,255,0.25); border-radius: 5px; }
 QScrollBar::add-line, QScrollBar::sub-line { height: 0; }
 """
+
+
+def _check_svg() -> str:
+    """Путь к картинке галочки для таблицы стилей: прямые косые (так требует Qt), и в сборке
+    PyInstaller (sys._MEIPASS), и из исходников."""
+    base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
+    p = base / "sorter" / "check.svg"
+    return p.as_posix() if p.exists() else ""
+
+
+STYLE = STYLE.replace("CHECK_SVG", _check_svg())
 
 
 class HistoryDialog(QDialog):
@@ -246,7 +258,7 @@ class GlassWindow(QWidget):
         # Окно открывается там и такого размера, где его закрыли (4.2). window.json рядом
         # с config.json, а не в нём: место окна - не настройка, и Config о нём не знает.
         self.window_path = config_path.with_name("window.json")
-        saved = tk_window_state.load(self.window_path)
+        saved = window_file.load(self.window_path)
         window_geometry.restore(self, saved.get("qt") if isinstance(saved, dict) else None)
 
         self._build()
@@ -300,7 +312,7 @@ class GlassWindow(QWidget):
     def _header(self):
         row = QHBoxLayout()
         row.addWidget(QLabel("Папка:"))
-        self.path_edit = QLineEdit(self.config.downloads_path)
+        self.path_edit = QLineEdit(shown_path(self.config.downloads_path))
         self.path_edit.setPlaceholderText("Путь к папке загрузок для сортировки")
         # Набранный руками путь пересобирает показанный план так же, как
         # «Обзор…». Без этого окно спокойно показывало папку B и таблицу с планом
@@ -337,7 +349,7 @@ class GlassWindow(QWidget):
         self.to_3d.setChecked(bool(self.config.external_3d.get("enabled", False)))
         self.to_3d.stateChanged.connect(self._on_3d_toggle)
         row.addWidget(self.to_3d)
-        self.path_3d_edit = QLineEdit(self.config.external_3d.get("path", ""))
+        self.path_3d_edit = QLineEdit(shown_path(self.config.external_3d.get("path", "")))
         self.path_3d_edit.setPlaceholderText("Путь к папке для 3D-моделей (3mf/obj/stl/gcode)")
         self.path_3d_edit.editingFinished.connect(self.refresh_plan)
         # Поле остаётся живым и со снятой галочкой. Галочка решает только одно —
@@ -367,7 +379,28 @@ class GlassWindow(QWidget):
         # подтверждать нечего, результат виден в той же строке плана.
         self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.table.customContextMenuRequested.connect(self._table_menu)
+        # Пустая таблица говорит, что делать, прямо внутри (находка 25.10): тот же текст, что у
+        # «Применить» в подсказке, - «не строили», «нет папки» и «пусто» по-разному.
+        self.empty_hint = QLabel("", self.table.viewport(), objectName="emptyHint")
+        self.empty_hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.empty_hint.setWordWrap(True)
+        box = QVBoxLayout(self.table.viewport())
+        box.addWidget(self.empty_hint)
+        m = self.table.model()
+        for sig in (m.rowsInserted, m.rowsRemoved, m.modelReset):
+            sig.connect(lambda *_: self._sync_empty_hint())
+        self._sync_empty_hint()
         return self.table
+
+    def _sync_empty_hint(self):
+        hint = getattr(self, "empty_hint", None)
+        if hint is None:
+            return
+        empty = self.table.rowCount() == 0
+        if empty:
+            title, text = nothing_to_apply(self._plan_state or PLAN_EMPTY)
+            hint.setText(f"{title}\n\n{text}")
+        hint.setVisible(empty)
 
     def _footer(self):
         row = QHBoxLayout()
@@ -386,10 +419,32 @@ class GlassWindow(QWidget):
         row.addStretch(1)
         self.status = QLabel(FIND_HINT, objectName="status")
         row.addWidget(self.status)
-        apply_btn = QPushButton("Применить", objectName="accent")
-        apply_btn.clicked.connect(self.do_apply)
-        row.addWidget(apply_btn)
+        self.apply_btn = QPushButton("Применить", objectName="accent")
+        self.apply_btn.clicked.connect(self.do_apply)
+        row.addWidget(self.apply_btn)
+        self._sync_apply()
         return row
+
+    # «Применить» выключена, пока двигать нечего (4.3.0, находка 25.10: кнопка была живой без плана).
+    # Почему нечего - в подсказке мышью теми же словами, что раньше показывало окно сообщения:
+    # «не строили», «нет папки» и «пусто» по-прежнему отвечают по-разному.
+    @property
+    def plan_state(self):
+        return self._plan_state
+
+    @plan_state.setter
+    def plan_state(self, value):
+        self._plan_state = value
+        self._sync_apply()
+
+    def _sync_apply(self):
+        btn = getattr(self, "apply_btn", None)
+        if btn is None:
+            return
+        ready = not self._plan_state and bool(self.moves)
+        btn.setEnabled(ready)
+        btn.setToolTip("" if ready else " ".join(nothing_to_apply(self._plan_state or PLAN_EMPTY)))
+        self._sync_empty_hint()
 
     # --- перетаскивание безрамочного окна ---
 
@@ -427,14 +482,14 @@ class GlassWindow(QWidget):
         d = QFileDialog.getExistingDirectory(
             self, "Папка для сортировки", self.path_edit.text() or "")
         if d:
-            self.path_edit.setText(d)
+            self.path_edit.setText(shown_path(d))
             self.refresh_plan()
 
     def browse_3d_folder(self):
         d = QFileDialog.getExistingDirectory(
             self, "Папка для 3D-моделей", self.path_3d_edit.text() or "")
         if d:
-            self.path_3d_edit.setText(d)
+            self.path_3d_edit.setText(shown_path(d))
             self.refresh_plan()
 
     def _sync_config(self):
@@ -655,11 +710,11 @@ class GlassWindow(QWidget):
         super().closeEvent(e)
 
     def _save_window(self):
-        """Ключ qt в window.json; ключи старого окна Tkinter (--tk) остаются как были."""
-        saved = tk_window_state.load(self.window_path)
+        """Ключ qt в window.json; другие ключи (было окно Tkinter до 4.3.0) остаются как были."""
+        saved = window_file.load(self.window_path)
         state = saved if isinstance(saved, dict) else {}
         state["qt"] = window_geometry.encode(self)
-        tk_window_state.save(self.window_path, state)
+        window_file.save(self.window_path, state)
 
     def do_apply(self):
         """Выполняет показанный план.
