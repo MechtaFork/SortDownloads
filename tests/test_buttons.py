@@ -24,7 +24,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
 
-from PyQt6.QtWidgets import QApplication, QCheckBox, QDialog, QMessageBox, QPushButton
+from PySide6.QtWidgets import QApplication, QCheckBox, QDialog, QMessageBox, QPushButton
 
 from sorter import ui_qt, ui_rules, util
 from sorter import user_rules as ur
@@ -338,11 +338,14 @@ def test_browse_cancelled_changes_nothing(env):
 
 
 def test_apply_without_a_plan_asks_for_find(env):
+    """4.3.0: без плана «Применить» выключена, совет - в подсказке мышью (окна сообщения больше нет)."""
     win, seen, downloads, _ = env
     win.move_enabled.setChecked(True)
+    btn = buttons(win, APPLY)[0]
+    assert not btn.isEnabled()
+    assert btn.toolTip() == "Нет плана Сначала нажми «🔍 Найти»."
     press(win, APPLY)
-    assert seen["scans"] == 0
-    assert seen["msgs"][-1][1:] == ("Нет плана", "Сначала нажми «🔍 Найти».")
+    assert seen["scans"] == 0 and seen["msgs"] == []
     assert files_in(downloads) == {"клип.mp4", "отчёт.pdf"}
 
 
@@ -491,112 +494,6 @@ def test_rules_dialog_buttons_do_not_scan(env, monkeypatch):
         b.click()
     assert seen["scans"] == 0
     dlg.deleteLater()
-
-
-# --- окно Tkinter (--tk): та же раскладка кнопок ---
-#
-# `tk.Tk()` требует экрана, поэтому кнопки Tkinter сверяются по исходнику: какой
-# метод стоит в command= у кнопки с таким текстом, а методы проверяются на
-# объекте без виджетов.
-
-def _tk_commands() -> dict[str, str]:
-    src = (Path(ui_qt.__file__).with_name("ui.py")).read_text(encoding="utf-8")
-    found = {}
-    for node in ast.walk(ast.parse(src)):
-        if not isinstance(node, ast.Call):
-            continue
-        kw = {k.arg: k.value for k in node.keywords}
-        if "text" in kw and "command" in kw and isinstance(kw["text"], ast.Constant):
-            cmd = kw["command"]
-            found[kw["text"].value] = (cmd.attr if isinstance(cmd, ast.Attribute)
-                                       else ast.unparse(cmd))
-    return found
-
-
-def test_tk_buttons_do_what_they_say():
-    cmds = _tk_commands()
-    assert cmds.get("🔍 Найти") == "preview"
-    assert not [t for t in cmds if "чист" in t.lower()], f"«Очистить» в Tk: {cmds}"
-    assert cmds.get("📂 Открыть") == "open_downloads"
-    assert cmds.get("Применить") == "do_apply"
-    for box in ("3D-модели → All_3d", "Переразложить старое"):
-        assert cmds.get(box) == "refresh_plan", f"галочка «{box}»: {cmds.get(box)}"
-    only_find = [t for t, c in cmds.items() if c == "preview"]
-    assert only_find == ["🔍 Найти"], f"поиск запускают: {only_find}"
-
-
-class _Var:
-    def __init__(self, v):
-        self.v = v
-
-    def get(self):
-        return self.v
-
-    def set(self, v):
-        self.v = v
-
-
-class _Tree:
-    def __init__(self):
-        self.rows = []
-
-    def get_children(self):
-        return list(range(len(self.rows)))
-
-    def delete(self, *items):
-        self.rows = []
-
-    def insert(self, _parent, _where, values):
-        self.rows.append(values)
-
-
-def _tk_app(tmp_path, monkeypatch, seen):
-    from sorter import ui as tk_ui
-    from sorter.config import Config
-    downloads = tmp_path / "загрузки"
-    downloads.mkdir()
-    (downloads / "клип.mp4").write_text("x", encoding="utf-8")
-    (tmp_path / "config.json").write_text(
-        json.dumps({"downloads_path": str(downloads)}), encoding="utf-8")
-    (tmp_path / "rules.json").write_text(
-        json.dumps(RULES, ensure_ascii=False), encoding="utf-8")
-    real_build = tk_ui.build_plan
-
-    def counting(*a, **k):
-        seen["scans"] += 1
-        return real_build(*a, **k)
-
-    monkeypatch.setattr(tk_ui, "build_plan", counting)
-    app = tk_ui.SorterApp.__new__(tk_ui.SorterApp)
-    app.config_path = tmp_path / "config.json"
-    app.config = Config.load(app.config_path)
-    app.moves = []
-    app.plan_state = util.PLAN_NOT_BUILT
-    app.unread_tail = ""
-    app.tree = _Tree()
-    app.status = _Var("")
-    app.to_3d = _Var(False)
-    app.resort = _Var(False)
-    app.move_enabled = _Var(False)
-    app.unread_tip = type("Tip", (), {"set": lambda self, t: None})()
-    return app
-
-
-def test_tk_options_do_not_scan_without_a_plan(tmp_path, monkeypatch):
-    seen = {"scans": 0}
-    app = _tk_app(tmp_path, monkeypatch, seen)
-    assert not hasattr(app, "clear_plan"), "в Tk снова есть «Очистить»"
-    app.refresh_plan()
-    assert seen["scans"] == 0
-    app.preview()
-    assert seen["scans"] == 1 and len(app.tree.rows) == 1
-    app.refresh_plan()
-    assert seen["scans"] == 2, "галочка не пересобрала показанный план"
-
-
-def test_tk_status_line_names_find(tmp_path):
-    src = (Path(ui_qt.__file__).with_name("ui.py")).read_text(encoding="utf-8")
-    assert "Нажми «🔍 Найти», чтобы построить план." in src
 
 
 def test_no_message_tells_to_press_clear_to_build_a_plan():

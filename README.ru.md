@@ -8,7 +8,7 @@
 
 [Скачать для Windows](https://github.com/MechtaFork/SortDownloads/releases/latest) &nbsp;·&nbsp; [English version of this file](README.md)
 
-[![Status](https://img.shields.io/badge/status-stable-brightgreen)](#) [![Release](https://img.shields.io/github/v/release/MechtaFork/SortDownloads)](https://github.com/MechtaFork/SortDownloads/releases/latest) [![CI](https://github.com/MechtaFork/SortDownloads/actions/workflows/ci.yml/badge.svg)](https://github.com/MechtaFork/SortDownloads/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE) [![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white)](https://www.python.org/) [![PyQt6](https://img.shields.io/badge/PyQt6-41CD52?logo=qt&logoColor=white)](https://www.riverbankcomputing.com/software/pyqt/) [![Built with Claude Code](https://img.shields.io/badge/Built_with-Claude_Code-D97757?logo=claude&logoColor=white)](https://claude.com/claude-code)
+[![Status](https://img.shields.io/badge/status-stable-brightgreen)](#) [![Release](https://img.shields.io/github/v/release/MechtaFork/SortDownloads)](https://github.com/MechtaFork/SortDownloads/releases/latest) [![CI](https://github.com/MechtaFork/SortDownloads/actions/workflows/ci.yml/badge.svg)](https://github.com/MechtaFork/SortDownloads/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE) [![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white)](https://www.python.org/) [![PySide6](https://img.shields.io/badge/PySide6-41CD52?logo=qt&logoColor=white)](https://doc.qt.io/qtforpython-6/) [![Built with Claude Code](https://img.shields.io/badge/Built_with-Claude_Code-D97757?logo=claude&logoColor=white)](https://claude.com/claude-code)
 
 Код, тесты и документация этого проекта написаны Claude (Anthropic) в Claude Code. Идеи, проверка и решения - Алексей.
 
@@ -17,7 +17,7 @@
 </div>
 
 Программа наводит порядок в папке «Загрузки»: раскладывает файлы по категориям и
-типам, не трогая чужие папки программ и игр. Есть графический интерфейс (PyQt6),
+типам, не трогая чужие папки программ и игр. Есть графический интерфейс (PySide6),
 режим командной строки, безопасный предпросмотр перед перемещением и лог отмены.
 
 > **3.7: ИИ-классификация убрана.** Кнопка «✨ ИИ» отправляла имена файлов в
@@ -101,8 +101,7 @@
 
   Испорченный `my_rules.json` не роняет запуск: жалоба при старте, работа по
   правилам программы, и окно не пишет поверх, пока файл не починят или не
-  удалят. Запись атомарная - временный файл и замена. Запасное Tk-окно
-  (`--tk`) редактора правил не получило.
+  удалят. Запись атомарная - временный файл и замена.
 
   Устройство - `sorter/user_rules.py`, спецификация -
   `docs/superpowers/specs/2026-09-23-rules-editor-design.md`.
@@ -557,11 +556,8 @@ pip install -r requirements.txt
 ```
 
 ```bash
-# Графический интерфейс (по умолчанию, PyQt6)
+# Графический интерфейс (по умолчанию, PySide6)
 python main.py
-
-# Старый интерфейс на Tkinter
-python main.py --tk
 
 # CLI: только показать план (ничего не перемещает)
 python main.py --path "C:/Users/User/Downloads"
@@ -579,7 +575,7 @@ python main.py --cli --deep
 python main.py --cli --deep --apply
 ```
 
-Окно открывается только при запуске без флагов (или по `--tk`). Любой из
+Окно открывается только при запуске без флагов. Любой из
 `--path`, `--cli`, `--apply`, `--deep`, `--to3d` / `--no-to3d` означает разовый
 прогон в консоли: в окне для всего этого есть поля и галочки, а флаг, меняющий
 файлы на диске, терять нельзя.
@@ -1165,14 +1161,12 @@ python -m tests.test_real_layout_snapshot
 с исполняемым файлом - их можно править без пересборки.
 
 С версии 4.2 рядом с ними и `window.json`: окно открывается там и такого размера, где
-его закрыли. Место окна PyQt хранится под ключом `qt` (строка `saveGeometry()`), окна
-Tkinter - под ключом `tk`; ни одно не стирает ключ другого. Отдельный файл, а не поле
+его закрыли. Место окна хранится под ключом `qt` (строка `saveGeometry()`); другие ключи
+файла (было окно Tkinter до 4.3.0) при записи не пропадают. Отдельный файл, а не поле
 `config.json`: место окна - не настройка, и разбор настроек о нём не знает. Если того
 монитора больше нет или заголовок не попал бы ни на один экран, окно открывается
-размером по умолчанию; испорченный файл - тоже. У Tkinter своего restoreGeometry нет,
-поэтому правило выбора места (`sorter/tk_window_state.py`) переписано с
-`window-state.js` калькуляторов и Paint Pro, а тест сверяет ответы Python с ответами
-самого `window-state.js` на тысяче случайных входов, когда рядом есть node.
+размером по умолчанию; испорченный файл - тоже. Чтение и запись файла -
+`sorter/window_file.py`, место окна - `sorter/window_geometry.py`.
 
 ## Структура проекта
 
@@ -1186,9 +1180,10 @@ sorter/
   planner.py         - план перемещений (откуда → куда), дедуп имён
   mover.py           - применение плана, лог отмены, чистка пустых папок, undo()
   history.py         - история сортировок из логов .sorter/undo_*.json + откат
-  ui_qt.py           - основной GUI на PyQt6 (в т.ч. «liquid glass»)
+  ui_qt.py           - окно на PySide6 (в т.ч. «liquid glass»), check.svg - галочка флажков
   ui_rules.py        - диалог «Правила раскладки»
-  ui.py              - запасной GUI на Tkinter
+  window_file.py     - window.json: где закрыли окно
+  window_geometry.py - место и размер окна (Qt), проверка «заголовок на экране»
   win_glass.py       - эффекты окна под Windows
   util.py            - мелкие утилиты, общий текст отчёта, чтение файла в любой кодировке
 tests/               - модульные тесты (pytest)
@@ -1418,25 +1413,23 @@ UTF-8 с BOM», «в UTF-16» или «в ANSI» (файл объявлялся 
 Текст отчёта общий с Tkinter и консолью, поэтому проверка на одном окне
 покрывает все три.
 
-`tests/test_buttons.py` - закон на каждую кнопку, галочку и пункт меню окна PyQt,
-окон «История» и «Правила» и кнопки окна Tkinter: что она делает и что НЕ
-запускает поиск. Сканер подменён счётчиком (`ui_qt.build_plan`), модальные окна
-и выбор папки - заглушками; новая кнопка без строки в таблице закона роняет
-проверку полноты. Кнопки Tkinter сверяются по исходнику (какой метод стоит в
-`command=`), их методы - на объекте без виджетов. Мутанты на эти законы -
-`python tools/mutate_buttons.py` (17 из 17 пойманы).
+`tests/test_buttons.py` - закон на каждую кнопку, галочку и пункт меню окна,
+окон «История» и «Правила»: что она делает и что НЕ запускает поиск. Сканер подменён
+счётчиком (`ui_qt.build_plan`), модальные окна и выбор папки - заглушками; новая кнопка
+без строки в таблице закона роняет проверку полноты. Мутанты на эти законы -
+`python tools/mutate_buttons.py`.
+
+`tests/test_window_430.py` (4.3.0) - «Применить» выключена, пока двигать нечего, и в
+подсказке мышью говорит, почему («не строили», «нет папки», «пусто» - по-разному); пустая
+таблица говорит то же внутри себя; пути в полях одними косыми, откуда бы ни пришли; у
+включённого флажка видна галочка (белые точки на снимке флажка); в программе нет ни
+Tkinter, ни PyQt6; окно 20 раз открывается и закрывается без роста памяти и окон.
+Мутанты - `python tools/mutate_430.py`.
 
 `tests/test_ui_3d.py` - про строку «3D-модели → отдельная папка» в окне PyQt:
 поле пути и кнопка «Обзор…» остаются доступными при снятой галочке, потому что
 разбор корня `All_3d` идёт независимо от неё; пустое поле этот разбор и правда
 выключает, а галочка по-прежнему переключает вынос моделей из загрузок.
-
-`tests/test_ui_tk.py` - про единственную настройку, которую окно Tkinter
-меняет: галочку выноса 3D. Виджеты не поднимаются (`tk.Tk()` требует экрана),
-проверяется сам метод сохранения на объекте с теми же полями, что у живого
-окна: галочка доезжает до `config.json`, а путь к папке 3D, которого это окно
-не показывает, остаётся нетронутым. Остальное в `ui.py` по-прежнему
-проверяется запуском вживую.
 
 `tests/test_config_split.py` следит за границей правил и настроек - в том
 числе за тем, что правила из старого `config.json` переживают сохранение.
@@ -1625,4 +1618,4 @@ python tools\make_screenshots.py
 
 ## Лицензия
 
-MIT, файл [LICENSE](LICENSE).
+MIT, файл [LICENSE](LICENSE). Окно - на PySide6 (Qt для Python, LGPL v3): в сборке для Windows Qt лежит отдельными библиотеками, без изменений.

@@ -8,7 +8,7 @@
 
 [Download for Windows](https://github.com/MechtaFork/SortDownloads/releases/latest) &nbsp;·&nbsp; [Русская версия этого файла](README.ru.md)
 
-[![Status](https://img.shields.io/badge/status-stable-brightgreen)](#) [![Release](https://img.shields.io/github/v/release/MechtaFork/SortDownloads)](https://github.com/MechtaFork/SortDownloads/releases/latest) [![CI](https://github.com/MechtaFork/SortDownloads/actions/workflows/ci.yml/badge.svg)](https://github.com/MechtaFork/SortDownloads/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE) [![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white)](https://www.python.org/) [![PyQt6](https://img.shields.io/badge/PyQt6-41CD52?logo=qt&logoColor=white)](https://www.riverbankcomputing.com/software/pyqt/) [![Built with Claude Code](https://img.shields.io/badge/Built_with-Claude_Code-D97757?logo=claude&logoColor=white)](https://claude.com/claude-code)
+[![Status](https://img.shields.io/badge/status-stable-brightgreen)](#) [![Release](https://img.shields.io/github/v/release/MechtaFork/SortDownloads)](https://github.com/MechtaFork/SortDownloads/releases/latest) [![CI](https://github.com/MechtaFork/SortDownloads/actions/workflows/ci.yml/badge.svg)](https://github.com/MechtaFork/SortDownloads/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE) [![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white)](https://www.python.org/) [![PySide6](https://img.shields.io/badge/PySide6-41CD52?logo=qt&logoColor=white)](https://doc.qt.io/qtforpython-6/) [![Built with Claude Code](https://img.shields.io/badge/Built_with-Claude_Code-D97757?logo=claude&logoColor=white)](https://claude.com/claude-code)
 
 Code, tests and docs are written by Claude (Anthropic) in Claude Code. Ideas, testing and decisions - Alexey.
 
@@ -85,8 +85,8 @@ python tools\make_screenshots.py
 
 ## Stack
 
-Python · PyQt6 · pytest · hypothesis · PyInstaller · Inno Setup
+Python · PySide6 · pytest · hypothesis · PyInstaller · Inno Setup
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE). The window is built on PySide6 (Qt for Python, LGPL v3): the Windows build ships Qt as separate libraries inside the exe bundle, unchanged.

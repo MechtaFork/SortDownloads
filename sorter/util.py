@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import codecs
+import os
 from pathlib import Path
 
 # Сколько строк показываем, прежде чем свернуть хвост. Окно не резиновое, а на
@@ -55,6 +56,13 @@ def decode_text(raw: bytes) -> str:
 def read_text(path: Path) -> str:
     """Файл словами, в какой бы кодировке его ни сохранили (`decode_text`)."""
     return decode_text(Path(path).read_bytes())
+
+
+def shown_path(text) -> str:
+    """Путь для поля окна: косые одного вида (на Windows - обратные), пустое остаётся пустым
+    (находка 25.10: из «Обзор…» приходило C:/Users/..., из настроек - C:\\Users\\...)."""
+    text = str(text or "").strip()
+    return os.path.normpath(text) if text else ""
 
 
 def rel_to(path: Path, root: Path) -> str:

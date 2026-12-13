@@ -670,67 +670,7 @@ def test_undo_bookkeeping_survives_a_folder_stirred_by_hand(seed, tmp_path):
 # --- окно Tkinter целиком ------------------------------------------------------
 
 
-def _tk_app(config_path, rng):
-    """Настоящее окно Tkinter без `mainloop`. None — экрана нет.
-
-    Виджеты поднимаются по-настоящему нарочно. `ui.py` — единственный модуль
-    без своих тестов (13% по трассировщику), и проверять в нём заглушки значит
-    проверять заглушки: половина кода окна живёт в том, что показано в таблице
-    и в строке состояния, а не в том, что вернуло ядро.
-    """
-    import tkinter as tk
-    from sorter import ui
-
-    class Box:
-        """Модальные окна в пробнике: помним, что сказали, и идём дальше.
-
-        Третьим членом — каким окном сказали. Значок отличает уведомление от
-        поломки не меньше, чем слова: спокойное «i» и тревожное «!» человек
-        читает раньше заголовка.
-        """
-        said: list = []
-
-        @classmethod
-        def showinfo(cls, title, text): cls.said.append((title, text, "info"))
-
-        @classmethod
-        def showwarning(cls, title, text): cls.said.append((title, text, "warn"))
-
-        @classmethod
-        def showerror(cls, title, text): cls.said.append((title, text, "err"))
-
-        @staticmethod
-        def askyesno(title, text): return True
-
-    Box.said = []
-    root = _tk_root()
-    if root is None:
-        return None, None, None
-    ui.messagebox = Box
-    frame = tk.Toplevel(root)
-    return ui.SorterApp(frame, config_path), Box, frame
-
-
 _TK_ROOT: list = []
-
-
-def _tk_root():
-    """Один корень Tk на весь набор. None — экрана нет.
-
-    Своё `tk.Tk()` на каждый прогон Tcl держит плохо: на два десятка подряд
-    один-другой падает с `TclError`, и пробник молча превращается в пропуск —
-    то есть в зелёный тест, который ничего не проверил.
-    """
-    import tkinter as tk
-    if not _TK_ROOT:
-        try:
-            root = tk.Tk()
-        except tk.TclError:
-            _TK_ROOT.append(None)
-        else:
-            root.withdraw()
-            _TK_ROOT.append(root)
-    return _TK_ROOT[0]
 
 
 def _write_rules(case: Path, root: Path, all3d: Path | None) -> Path:
@@ -748,73 +688,6 @@ def _write_rules(case: Path, root: Path, all3d: Path | None) -> Path:
                         "path": str(all3d) if all3d else ""},
     }, ensure_ascii=False), encoding="utf-8")
     return case / "config.json"
-
-
-@pytest.mark.parametrize("seed", seeds(5))
-def test_the_tk_window_shows_and_does_what_the_core_would(seed, tmp_path):
-    """Окно Tkinter на случайной папке: показано одно — сделано то же.
-
-    До сих пор этот интерфейс проверялся одним методом сохранения настроек, и
-    расхождение с ядром искать было нечем. А расходиться ему есть где: таблицу,
-    строку состояния и порядок «применить → пересобрать план → отчитаться» окно
-    складывает само.
-
-    Папку нарочно портим между «Очистить» и «Применить» — без этого половина
-    `mover` (столкновения, неудачи, отчёт о них) не выполняется вовсе, и
-    пробник смотрит на прогон, где всё и так хорошо.
-    """
-    rng = random.Random(seed)
-    root = tmp_path / "загрузки"
-    all3d = tmp_path / "All_3d" if rng.random() < 0.5 else None
-    build_layout(rng, root, all3d)
-    assert str(tmp_path) in str(root)          # песочница, а не чужие загрузки
-    config_path = _write_rules(tmp_path, root, all3d)
-
-    app, box, frame = _tk_app(config_path, rng)
-    if app is None:
-        pytest.skip("экрана нет — окно не поднять")
-    try:
-        app.resort.set(rng.random() < 0.5)
-        app.to_3d.set(bool(all3d) and rng.random() < 0.8)
-        app.preview()
-
-        rows = [app.tree.item(i, "values") for i in app.tree.get_children()]
-        assert len(rows) == len(app.moves), "в таблице не столько строк, сколько в плане"
-        for (shown, _dst), mv in zip(rows, app.moves):
-            assert shown == rel_to(mv.src, root), (
-                f"таблица называет источник «{shown}», а план ведёт {mv.src}")
-        assert f"План готов: {len(app.moves)}" in app.status.get()
-
-        spoiled = rng.random() < 0.75
-        if spoiled:
-            spoil_before_apply(rng, app.moves)
-        was = bodies(root, all3d)
-
-        app.move_enabled.set(True)
-        app.do_apply()
-
-        assert not set(was) - set(bodies(root, all3d)), "применение потеряло содержимое"
-        status = app.status.get()
-        assert status.startswith("Перемещено:"), (
-            f"после применения окно пишет не про итог: {status!r}")
-        moved = int(status.split("Перемещено:")[1].split(",")[0])
-        errors = int(status.split("ошибок:")[1])
-        assert box.said, "файлы тронули, а отчёта не показали"
-        if moved:
-            assert history.list_operations(root), (
-                f"переместили {moved}, а откатить нечем: истории нет")
-
-        # Прибранная папка второй уборки не требует. Спрашиваем это только с
-        # непорченого прогона: порча САМА рождает файлы («чужак» в цели,
-        # «пробка» на месте папки), и разложить их вторым проходом —
-        # правильная работа. Упавшее перемещение честно оставляет файл на месте.
-        app.preview()
-        if not spoiled and not errors:
-            assert not app.moves, (
-                "повторный план после успешной уборки не пуст: "
-                f"{[str(m.src) for m in app.moves[:3]]}")
-    finally:
-        frame.destroy()
 
 
 # --- испорченные настройки не роняют программу ---------------------------------
@@ -950,7 +823,7 @@ def test_the_startup_report_separates_breakages_from_notices(tmp_path):
 
 
 def test_all_three_interfaces_say_the_same_about_the_settings(tmp_path):
-    """Консоль, PyQt и Tkinter об одних настройках говорят одними словами.
+    """Консоль и окно об одних настройках говорят одними словами (окно Tkinter убрано в 4.3.0).
 
     Текст этот собирает `util.settings_message` — по той же причине, по какой
     общими сделаны `util.report` и `config.path_3d_reason`: расходясь, три
@@ -960,8 +833,7 @@ def test_all_three_interfaces_say_the_same_about_the_settings(tmp_path):
 
     root = Path(__file__).resolve().parent.parent
     hardcoded = []
-    for path in (root / "sorter" / "ui.py", root / "sorter" / "ui_qt.py",
-                 root / "main.py"):
+    for path in (root / "sorter" / "ui_qt.py", root / "main.py"):
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             if isinstance(node, ast.Constant) and isinstance(node.value, str):
@@ -1015,43 +887,6 @@ def test_the_window_tells_the_three_empty_plans_apart(tmp_path):
         "совет нажать «Очистить» ведёт по кругу: окно ответит тем же самым")
 
 
-def test_the_tk_window_names_the_reason_it_moves_nothing(tmp_path):
-    """Окно Tkinter: три состояния — три разных ответа, и файлы не тронуты."""
-    from sorter.util import PLAN_EMPTY, PLAN_NOT_BUILT, PLAN_NO_FOLDER
-
-    root = tmp_path / "загрузки"
-    root.mkdir()
-    config_path = _empty_case(tmp_path, str(root))
-
-    app, box, frame = _tk_app(config_path, random.Random(1))
-    if app is None:
-        pytest.skip("экрана нет — окно не поднять")
-    try:
-        app.move_enabled.set(True)
-
-        assert app.plan_state == PLAN_NOT_BUILT
-        app.do_apply()
-        first = box.said[-1][0]
-
-        app.preview()                       # папка есть, но пуста
-        assert app.plan_state == PLAN_EMPTY, app.status.get()
-        app.do_apply()
-        empty = box.said[-1][0]
-
-        app.config.downloads_path = str(root / "нетути")
-        app.preview()
-        assert app.plan_state == PLAN_NO_FOLDER, app.status.get()
-        app.do_apply()
-        gone = box.said[-1][0]
-
-        assert len({first, empty, gone}) == 3, (
-            f"окно отвечает одинаково на разное: {first!r}, {empty!r}, {gone!r}")
-        assert "Очистить" not in box.said[-1][1], (
-            f"на ненайденной папке совет ведёт по кругу: {box.said[-1][1]!r}")
-    finally:
-        frame.destroy()
-
-
 def test_both_windows_title_the_report_the_same_way(tmp_path):
     """Отчёт с оговорками не называется «Готово» в одном окне и иначе в другом.
 
@@ -1073,7 +908,7 @@ def test_both_windows_title_the_report_the_same_way(tmp_path):
 
     root = Path(__file__).resolve().parent.parent
     hardcoded = []
-    for path in (root / "sorter" / "ui.py", root / "sorter" / "ui_qt.py"):
+    for path in (root / "sorter" / "ui_qt.py", root / "sorter" / "ui_rules.py"):
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             if isinstance(node, ast.Constant) and node.value == "Готово":
@@ -1083,118 +918,6 @@ def test_both_windows_title_the_report_the_same_way(tmp_path):
         + "\n  ".join(hardcoded))
 
 
-# --- непрочитанная папка не должна теряться по дороге ---------------------------
-#
-# Пробник на ту же беду в окне PyQt живёт в `test_ui_ai.py`: Tk и Qt в одном
-# процессе роняют его без traceback, а корень Tk тут поднят на весь набор.
+# Непрочитанная папка, спокойное и тревожное приветствие - законы окна в test_ui_apply.py
+# (окно Tkinter, где они тоже жили, убрано в 4.3.0).
 
-
-def test_the_tk_window_greets_a_notice_calmly_and_a_breakage_loudly(tmp_path):
-    """Окно на старте: подчищенное разбором — спокойным окном, поломка — тревожным.
-
-    Проверяем в самом окне, а не только в тексте: значок человек читает раньше
-    заголовка, а выбирает его каждое окно у себя. Пока списки жалоб были одним,
-    «правило в Others пропущено» встречало пользователя восклицательным знаком
-    при каждом запуске — навсегда, потому что строки нарочно остаются в файле.
-    """
-    from sorter.util import SETTINGS_ALARM
-
-    quiet = tmp_path / "тихо"
-    quiet.mkdir()
-    app, box, frame = _tk_app(_frozen_rules_case(quiet), random.Random(1))
-    if app is None:
-        pytest.skip("экрана нет — окно не поднять")
-    try:
-        assert box.said, "про выброшенные правила окно не сказало ничего"
-        title, text, kind = box.said[0]
-        assert kind == "info", f"уведомление показано как поломка: {title!r}"
-        assert title != SETTINGS_ALARM and "неверной" not in text, text
-    finally:
-        frame.destroy()
-
-    loud = tmp_path / "громко"
-    loud.mkdir()
-    config_path = _frozen_rules_case(loud)
-    (loud / "overrides.json").write_text(
-        '{"0001-0250.mp4": "Others", "клип.mp4": "Медиа "}', encoding="utf-8")
-    app, box, frame = _tk_app(config_path, random.Random(1))
-    try:
-        title, text, kind = box.said[0]
-        assert kind == "warn", f"поломка показана как уведомление: {title!r}"
-        assert title == SETTINGS_ALARM
-        assert "Медиа " in text and "0001-0250.mp4" in text, (
-            f"половина сказанного потерялась: {text!r}")
-    finally:
-        frame.destroy()
-
-
-def test_the_line_left_after_applying_still_names_the_unread_folder(tmp_path):
-    """«Перемещено: 2, ошибок: 0» — и ни слова о папке, которую не открыли.
-
-    Строку про непрочитанную папку ставит `preview`, а `do_apply` зовёт его и
-    тут же затирает итогом — нарочно, чтобы последнее слово осталось за тем,
-    что случилось с файлами. Вместе со строкой уезжала и жалоба, то есть ровно
-    в тот момент, когда человек читает отчёт, окно докладывает о безупречном
-    прогоне: ноль ошибок, всё разложено. А файлы непрочитанной папки в плане не
-    участвовали и лежат неразобранными — ошибкой это не считается, и в списке
-    неудач их нет.
-    """
-    from sorter import scanner
-
-    root = tmp_path / "загрузки"
-    (root / "Медиа").mkdir(parents=True)
-    (root / "клип.mp4").write_text("тело", encoding="utf-8")
-    (root / "Медиа" / "старое.mp4").write_text("тело", encoding="utf-8")
-    config_path = _empty_case(tmp_path, str(root))
-
-    def unreadable(folder, config, visited, problems=None):
-        scanner._unreadable(folder, OSError(5, "Отказано в доступе"), problems)
-        return []
-
-    app, box, frame = _tk_app(config_path, random.Random(1))
-    if app is None:
-        pytest.skip("экрана нет — окно не поднять")
-    walked = scanner._walk_managed
-    scanner._walk_managed = unreadable
-    try:
-        app.resort.set(True)
-        app.preview()
-        assert "Не прочитано папок: 1" in app.status.get()
-
-        app.move_enabled.set(True)
-        app.do_apply()
-
-        assert app.status.get().startswith("Перемещено:"), app.status.get()
-        assert "Не прочитано папок: 1" in app.status.get(), (
-            "после «Применить» окно молчит про папку, которую не открыло: "
-            f"{app.status.get()!r}")
-    finally:
-        scanner._walk_managed = walked
-        frame.destroy()
-
-
-def test_the_tk_window_names_a_missing_folder_instead_of_a_winerror(tmp_path):
-    """«📂 Открыть» на ненайденной папке: окна должны говорить одно и то же.
-
-    PyQt проверяет папку сам и отвечает «Папка не найдена. Укажи существующую
-    папку». Tkinter звал `os.startfile` вслепую и показывал `[WinError 2] Не
-    удается найти указанный файл` — сообщение системы про путь, который окно
-    само же и написало строкой выше.
-    """
-    root = tmp_path / "загрузки"
-    root.mkdir()
-    config_path = _empty_case(tmp_path, str(root / "нетути"))
-
-    app, box, frame = _tk_app(config_path, random.Random(1))
-    if app is None:
-        pytest.skip("экрана нет — окно не поднять")
-    try:
-        box.said.clear()
-        app.open_downloads()
-        assert box.said, "кнопка промолчала о ненайденной папке"
-        title, text = box.said[-1][0], box.said[-1][1]
-        assert "WinError" not in text and "Errno" not in text, (
-            f"вместо слов показан код системы: {title!r} / {text!r}")
-        assert "не найдена" in title.lower(), f"заголовок не про то: {title!r}"
-    finally:
-        frame.destroy()

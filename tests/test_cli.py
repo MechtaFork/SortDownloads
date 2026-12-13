@@ -102,9 +102,7 @@ def test_cli_can_turn_saved_3d_setting_off(tmp_path, monkeypatch, capsys):
 def no_windows(monkeypatch, seen):
     """Ни один интерфейс в тестах открываться не должен."""
     import sorter.ui_qt
-    import sorter.ui
-    monkeypatch.setattr(sorter.ui_qt, "launch", lambda p: seen.setdefault("окно", "PyQt"))
-    monkeypatch.setattr(sorter.ui, "launch", lambda p: seen.setdefault("окно", "Tk"))
+    monkeypatch.setattr(sorter.ui_qt, "launch", lambda p: seen.setdefault("окно", "Qt"))
 
 
 def test_apply_without_cli_flag_still_applies(monkeypatch):
@@ -160,19 +158,7 @@ def test_bare_run_still_opens_the_window(monkeypatch):
 
     main.main()
 
-    assert seen == {"окно": "PyQt"}
-
-
-def test_tk_flag_still_opens_old_window(monkeypatch):
-    """`--tk` — просьба открыть старое окно, а не молчаливый CLI."""
-    seen = {}
-    no_windows(monkeypatch, seen)
-    monkeypatch.setattr(main, "run_cli", lambda *a: seen.setdefault("cli", a))
-    monkeypatch.setattr(sys, "argv", ["main.py", "--tk"])
-
-    main.main()
-
-    assert seen == {"окно": "Tk"}
+    assert seen == {"окно": "Qt"}
 
 
 # --- вынос 3D, которому некуда выносить ---

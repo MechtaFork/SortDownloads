@@ -3,6 +3,14 @@
 What changed for the user in each release. The full text of each release, in English and
 Russian, is on the [releases page](https://github.com/MechtaFork/SortDownloads/releases).
 
+## 4.3.0 - 2026-12-13 - One window toolkit, clearer empty states
+
+- The window runs on PySide6 only; the old Tkinter window and its `--tk` switch are gone.
+- **Применить** (Apply) stays off while there is nothing to move, and a hint says why (each of the three empty plans has its own reason). The same reason shows inside the empty table.
+- Paths from the settings and from **Обзор…** (Browse) use one kind of slash.
+- The checkbox shows a visible tick.
+- Laws for the window (20 windows opened and closed without memory growth), 11 of 11 mutants killed.
+
 ## 4.2.1 - 2026-11-30 - Only «🔍 Найти» searches
 
 In 4.2.0 two buttons searched the Downloads folder for what to move when they should not have: «🧹 Очистить» (Clear) was wired to building the plan, as it had been since the first version, and «🕘 История» (History) rebuilt the plan every time its window closed, even when nothing had been undone.
