@@ -67,8 +67,8 @@ def test_move_carries_reason(tmp_path):
     touch(tmp_path / "screenshot-2.png")
     touch(tmp_path / "клип.mp4")
     notes = {m.src.name: m.note for m in build_plan(cfg, deep=False)}
-    assert notes["screenshot-2.png"] == "шаблон"
-    assert notes["клип.mp4"] == "слово"
+    assert notes["screenshot-2.png"] == "name pattern"
+    assert notes["клип.mp4"] == "keyword"
 
 
 def test_override_reason_is_reported(tmp_path):
@@ -76,7 +76,7 @@ def test_override_reason_is_reported(tmp_path):
     cfg.overrides = {"нечто.bin": "Медиа"}
     touch(tmp_path / "нечто.bin")
     moves = build_plan(cfg, deep=False)
-    assert moves[0].note == "правило"
+    assert moves[0].note == "your rule"
 
 
 # --- переразложение внешней папки 3D ---

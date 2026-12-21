@@ -1139,7 +1139,7 @@ def test_working_expression_next_to_a_broken_one_survives(tmp_path):
     config = Config.load(tmp_path / "config.json")
 
     assert config.patterns["Скриншоты"] == [r"^screenshot"]
-    assert explain_category("screenshot_01.png", "", config) == ("Скриншоты", "шаблон")
+    assert explain_category("screenshot_01.png", "", config) == ("Скриншоты", "name pattern")
 
 
 def test_correct_patterns_stay_quiet(tmp_path):
@@ -1274,7 +1274,7 @@ def test_3d_move_is_marked_by_extension(tmp_path):
 
     moves = build_plan(config, send_3d_external=True)
 
-    assert [mv.note for mv in moves] == ["по расширению"]
+    assert [mv.note for mv in moves] == ["by extension"]
 
 
 def test_3d_folder_move_is_marked_the_same_way(tmp_path):
@@ -1289,7 +1289,7 @@ def test_3d_folder_move_is_marked_the_same_way(tmp_path):
 
     moves = build_plan(config, send_3d_external=True)
 
-    assert [mv.note for mv in moves] == ["по расширению"]
+    assert [mv.note for mv in moves] == ["by extension"]
 
 
 # --- правило без категории ---
@@ -1442,9 +1442,9 @@ def test_empty_keyword_does_not_swallow_every_file(tmp_path):
     """
     config = write_rules_with_words(tmp_path, {"Медиа": ["клип", ""], "Программы": ["setup"]})
 
-    assert explain_category("setup.exe", "", config) == ("Программы", "слово"), (
+    assert explain_category("setup.exe", "", config) == ("Программы", "keyword"), (
         "пустое слово забрало файл у категории, которая его честно опознаёт")
-    assert explain_category("непонятно.xyz", "", config) == ("Others", "не опознан")
+    assert explain_category("непонятно.xyz", "", config) == ("Others", "not recognised")
 
 
 def test_empty_keyword_is_reported(tmp_path):
@@ -1466,9 +1466,9 @@ def test_empty_pattern_does_not_swallow_every_file(tmp_path):
     config = write_rules_with_words(
         tmp_path, {"Медиа": ["клип"]}, patterns={"Скриншоты": ["", r"^screenshot"]})
 
-    assert explain_category("клип.mp4", "", config) == ("Медиа", "слово"), (
+    assert explain_category("клип.mp4", "", config) == ("Медиа", "keyword"), (
         "пустой шаблон забрал файл у категории, которая его честно опознаёт")
-    assert explain_category("screenshot_01.png", "", config) == ("Скриншоты", "шаблон"), (
+    assert explain_category("screenshot_01.png", "", config) == ("Скриншоты", "name pattern"), (
         "соседнее рабочее выражение должно было уцелеть")
 
 
@@ -1724,7 +1724,7 @@ def test_word_found_inside_the_file_is_named_apart(tmp_path):
 
     moves = build_plan(config)
 
-    assert [m.note for m in moves] == ["слово в файле"]
+    assert [m.note for m in moves] == ["keyword in the text"]
     assert moves[0].dst.parent.parent.name == "Учёба"
 
 
@@ -1735,7 +1735,7 @@ def test_word_found_in_the_name_keeps_the_old_note(tmp_path):
 
     moves = build_plan(config)
 
-    assert [m.note for m in moves] == ["слово"]
+    assert [m.note for m in moves] == ["keyword"]
 
 
 def test_extension_word_still_ignored_inside_the_content(tmp_path):
@@ -1745,7 +1745,7 @@ def test_extension_word_still_ignored_inside_the_content(tmp_path):
 
     moves = build_plan(config)
 
-    assert [m.note for m in moves] == ["не опознан"]
+    assert [m.note for m in moves] == ["not recognised"]
 
 
 # --- расширения выноса 3D пишут то с точкой, то без ---
@@ -1868,8 +1868,8 @@ def test_override_matches_name_written_in_other_case(tmp_path):
     config = make_config(tmp_path)
     config.overrides = {"отчёт.pdf": "Учёба"}
 
-    assert explain_category("Отчёт.pdf", "", config) == ("Учёба", "правило")
-    assert explain_category("ОТЧЁТ.PDF", "", config) == ("Учёба", "правило")
+    assert explain_category("Отчёт.pdf", "", config) == ("Учёба", "your rule")
+    assert explain_category("ОТЧЁТ.PDF", "", config) == ("Учёба", "your rule")
 
 
 @case_insensitive
@@ -1878,7 +1878,7 @@ def test_override_matches_dedup_number_in_other_case(tmp_path):
     config = make_config(tmp_path)
     config.overrides = {"отчёт.pdf": "Учёба"}
 
-    assert explain_category("Отчёт (1).pdf", "", config) == ("Учёба", "правило")
+    assert explain_category("Отчёт (1).pdf", "", config) == ("Учёба", "your rule")
 
 
 def test_exact_override_still_wins_over_the_one_differing_by_case(tmp_path):
@@ -1886,8 +1886,8 @@ def test_exact_override_still_wins_over_the_one_differing_by_case(tmp_path):
     config = make_config(tmp_path)
     config.overrides = {"отчёт.pdf": "Учёба", "Отчёт.pdf": "Программы"}
 
-    assert explain_category("Отчёт.pdf", "", config) == ("Программы", "правило")
-    assert explain_category("отчёт.pdf", "", config) == ("Учёба", "правило")
+    assert explain_category("Отчёт.pdf", "", config) == ("Программы", "your rule")
+    assert explain_category("отчёт.pdf", "", config) == ("Учёба", "your rule")
 
 
 # --- имя папки, которое файловая система запишет иначе ---
@@ -2290,7 +2290,7 @@ def test_rule_into_the_fallback_written_in_other_case_is_dropped_too(tmp_path):
     config = Config.load(cfg_path)
 
     assert config.overrides == {}
-    assert explain_category("клип.mp4", "", config) == ("Медиа", "слово")
+    assert explain_category("клип.mp4", "", config) == ("Медиа", "keyword")
 
 
 def test_rules_into_real_categories_stay_quiet(tmp_path):
@@ -2605,7 +2605,7 @@ def test_keyword_inside_a_cp1251_text_is_found(tmp_path):
     moves = build_plan(make_config(downloads))
 
     assert [(str(mv.dst.relative_to(downloads)), mv.note) for mv in moves] == [
-        (str(Path("Медиа") / "Documents" / "заметка.txt"), "слово в файле")]
+        (str(Path("Медиа") / "Documents" / "заметка.txt"), "keyword in the text")]
 
 
 def test_keyword_inside_a_utf16_text_is_found(tmp_path):
@@ -2993,11 +2993,11 @@ def test_rule_written_for_the_numbered_name_wins(tmp_path):
     config = make_config(tmp_path)
     config.overrides = {"отчёт.pdf": "Медиа", "ОТЧЁТ (1).PDF": "Программы"}
 
-    assert explain_category("Отчёт (1).pdf", "", config) == ("Программы", "правило")
+    assert explain_category("Отчёт (1).pdf", "", config) == ("Программы", "your rule")
 
     config.overrides = {"ОТЧЁТ (1).PDF": "Программы", "отчёт.pdf": "Медиа"}
 
-    assert explain_category("Отчёт (1).pdf", "", config) == ("Программы", "правило")
+    assert explain_category("Отчёт (1).pdf", "", config) == ("Программы", "your rule")
 
 
 @case_insensitive
@@ -3006,7 +3006,7 @@ def test_rule_without_a_number_still_covers_the_numbered_file(tmp_path):
     config = make_config(tmp_path)
     config.overrides = {"отчёт.pdf": "Медиа"}
 
-    assert explain_category("Отчёт (1).pdf", "", config) == ("Медиа", "правило")
+    assert explain_category("Отчёт (1).pdf", "", config) == ("Медиа", "your rule")
 
 
 # --- пустой список расширений 3D ---

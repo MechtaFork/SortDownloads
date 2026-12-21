@@ -10,8 +10,11 @@ import sys
 from pathlib import Path
 
 from sorter.config import Config, NO_DOWNLOADS_PROBLEM, path_3d_reason
+from sorter.i18n import set_language, tr
 from sorter.planner import build_plan, external_3d_warning
+from sorter.scanner import kept_by_exclusions
 from sorter.mover import apply
+from sorter.settings import language_for
 from sorter.util import rel_to, report, settings_message
 
 # В собранном .exe (PyInstaller onefile) config.json/overrides.json лежат рядом с .exe,
@@ -25,6 +28,7 @@ CONFIG_PATH = BASE_DIR / "config.json"
 
 def run_cli(path: str | None, do_apply: bool, to_3d: bool | None, deep: bool) -> None:
     config = Config.load(CONFIG_PATH)
+    config.settle(CONFIG_PATH)
     # Пробелы по краям срезаем так же, как разбор настроек и поле окна: путь из
     # командной строки приходит в кавычках, и лишний пробел внутри них заметить
     # нечем, а на Windows он превращает работу в тихое «к перемещению: 0».
@@ -43,7 +47,7 @@ def run_cli(path: str | None, do_apply: bool, to_3d: bool | None, deep: bool) ->
         # пропавшие правила, негодный путь к All_3d — от флага не меняется и
         # печатается как печаталось.
         config.problems = [p for p in config.problems
-                           if not p.startswith(NO_DOWNLOADS_PROBLEM)]
+                           if not p.startswith(tr(NO_DOWNLOADS_PROBLEM))]
 
     # Окно про испорченные настройки предупреждает окном, а CLI молчал — и
     # раскладка «всё в Others» из-за нечитаемого rules.json выглядела как
@@ -63,7 +67,7 @@ def run_cli(path: str | None, do_apply: bool, to_3d: bool | None, deep: bool) ->
     # перемещению: 0». Окно в этом случае говорит «Папка не найдена» — CLI
     # должен говорить то же самое, иначе ноль в консоли ничего не значит.
     if not Path(config.downloads_path).is_dir():
-        print(f"Папка не найдена: {config.downloads_path}")
+        print(tr("Folder not found: {0}", config.downloads_path))
         return
 
     # Без флага берём то, что стоит галочкой в окне: CLI и окно должны
@@ -92,15 +96,19 @@ def run_cli(path: str | None, do_apply: bool, to_3d: bool | None, deep: bool) ->
     # о них надо до счёта, а не после: ноль в консоли значит «прибрано», и без
     # этих строк отличить его от «половину папок не открыли» нечем.
     unread: list[str] = []
-    moves = build_plan(config, send_3d_external=to_3d, deep=deep, problems=unread)
+    held: list[Path] = []
+    moves = build_plan(config, send_3d_external=to_3d, deep=deep, problems=unread, held=held)
 
-    print(f"Папка: {config.downloads_path}")
+    print(tr("Folder: {0}", config.downloads_path))
     for problem in unread:
         print(f"  ! {problem}")
-    print(f"Найдено к перемещению: {len(moves)}\n")
+    print(tr("Files to move: {0}\n", len(moves)))
+    if config.exclusions:
+        kept = kept_by_exclusions(config, deep=deep)
+        print(tr("Stay in place under your exclusions: {0}", len(kept) + len(held)))
     root = Path(config.downloads_path)
     for mv in moves:
-        reason = f"   [{mv.note}]" if mv.note else ""
+        reason = f"   [{tr(mv.note)}]" if mv.note else ""
         print(f"  {rel_to(mv.src, root)}  ->  {rel_to(mv.dst, root)}{reason}")
 
     if do_apply:
@@ -120,22 +128,23 @@ def run_cli(path: str | None, do_apply: bool, to_3d: bool | None, deep: bool) ->
         print()
         print(report(result, limit=None))
         if result.undo_log:
-            print(f"Лог отмены: {result.undo_log}")
+            print(tr("Undo log: {0}", result.undo_log))
     else:
-        print("\n(режим показа — ничего не перемещено; добавь --apply чтобы применить)")
+        print(tr("\n(preview only - nothing was moved; add --apply to move the files)"))
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Сортировщик загрузок")
-    parser.add_argument("--path", help="папка для сортировки (по умолчанию из config.json)")
-    parser.add_argument("--apply", action="store_true", help="реально перемещать файлы")
-    parser.add_argument("--cli", action="store_true", help="режим командной строки без окна")
+    set_language(language_for(CONFIG_PATH))
+    parser = argparse.ArgumentParser(description=tr("Downloads Sorter"))
+    parser.add_argument("--path", help=tr("folder to sort (taken from config.json by default)"))
+    parser.add_argument("--apply", action="store_true", help=tr("really move the files"))
+    parser.add_argument("--cli", action="store_true", help=tr("command line mode, no window"))
     parser.add_argument("--to3d", action=argparse.BooleanOptionalAction, default=None,
-                        help="файлы 3D-моделей (3mf/obj/stl/gcode) -> внешняя папка "
-                             "All_3d (по умолчанию — как настроено в окне)")
+                        help=tr("3D model files (3mf/obj/stl/gcode) go to a separate folder (by "
+                                "default - as set in the window)"))
     parser.add_argument("--deep", action="store_true",
-                        help="переразложить: проверить заново и то, что уже разложено "
-                             "по папкам программы (чужие папки не трогаются)")
+                        help=tr("re-sort: also check what is already sorted into the program's "
+                                "folders (other folders are never touched)"))
     args = parser.parse_args()
 
     # `--apply`, `--deep`, `--to3d` осмысленны только в консоли: окно берёт то же

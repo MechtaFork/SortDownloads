@@ -13,6 +13,7 @@ from datetime import datetime
 from pathlib import Path
 
 from .mover import entries_of, undo as _undo
+from .i18n import tr
 from .util import read_text
 
 _PREFIX = "undo_"
@@ -84,8 +85,8 @@ def list_operations(
     def complain(name: str, why: str) -> None:
         if problems is not None:
             problems.append(
-                f"{name}: журнал отмены не читается ({why}). Эта сортировка в "
-                "историю не попала, и отменить её отсюда нельзя.")
+                tr("{0}: the undo log cannot be read ({1}). This sort is not in the history and "
+                   "cannot be undone from here.", name, why))
 
     ops: list[Operation] = []
     for path in sorted(log_dir.glob(f"{_PREFIX}*{_SUFFIX}")):
@@ -98,7 +99,7 @@ def list_operations(
             complain(path.name, str(exc))
             continue
         if not isinstance(raw, list):
-            complain(path.name, "ожидался список перемещений")
+            complain(path.name, tr("a list of moves was expected"))
             continue
         when, serial = stamp
         ops.append(Operation(path, when, entries_of(raw), serial))
@@ -172,7 +173,6 @@ def undo_operation(op: Operation, config=None) -> list[tuple[str, str]]:
         # отдельной строкой; здесь она была тихой.
         notes.append((
             op.log_path.name,
-            f"журнал отмены не переписан ({exc}). Файлы вернулись, но эта "
-            "сортировка останется в истории как неоткатанная — отменять её "
-            "второй раз не надо."))
+            tr("the undo log could not be updated ({0}). The files are back, but this sort will stay "
+               "in the history as if it was not undone. Do not undo it again.", exc)))
     return notes

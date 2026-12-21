@@ -14,11 +14,11 @@ _DEDUP_SUFFIX = re.compile(r"\s*\(\d+\)$")
 # слово, найденное внутри текстового файла, глазами не проверить — в имени его
 # нет. Это единственная причина, которую нельзя перепроверить, глядя на строку
 # плана, поэтому она и названа отдельно.
-BY_RULE = "правило"
-BY_PATTERN = "шаблон"
-BY_WORD = "слово"
-BY_CONTENT = "слово в файле"
-UNKNOWN = "не опознан"
+BY_RULE = "your rule"
+BY_PATTERN = "name pattern"
+BY_WORD = "keyword"
+BY_CONTENT = "keyword in the text"
+UNKNOWN = "not recognised"
 
 
 def base_name(filename: str) -> str:

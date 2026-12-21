@@ -5,6 +5,8 @@ import codecs
 import os
 from pathlib import Path
 
+from .i18n import tr
+
 # Сколько строк показываем, прежде чем свернуть хвост. Окно не резиновое, а на
 # сотне ошибок список всё равно не читают — важно, что они есть и какие первые.
 REPORT_LIMIT = 10
@@ -12,8 +14,8 @@ REPORT_LIMIT = 10
 # Заголовки того, что разбор настроек говорит при старте. Одни на три
 # интерфейса: набранный во второй раз заголовок однажды разойдётся с остальными,
 # и проверка правил через консоль перестанет проверять окно.
-SETTINGS_ALARM = "Настройки прочитаны не полностью"
-SETTINGS_NOTICE = "Правила прочитаны, кое-что стоит знать"
+SETTINGS_ALARM = "Some settings could not be read"
+SETTINGS_NOTICE = "The rules were read, a few things to know"
 
 # Метки, с которых начинается файл в UTF-16. Определять эту кодировку иначе
 # нельзя: почти любая чётная строка байтов «раскодируется» как UTF-16 без
@@ -65,6 +67,11 @@ def shown_path(text) -> str:
     return os.path.normpath(text) if text else ""
 
 
+def quoted(name) -> str:
+    """Имя в кавычках, принятых в языке программы."""
+    return tr('"{0}"', name)
+
+
 def rel_to(path: Path, root: Path) -> str:
     """Путь относительно корня; абсолютный, если он вне корня (напр. All_3d)."""
     try:
@@ -81,7 +88,7 @@ def listing(pairs: list[tuple[str, str]], limit: int | None = REPORT_LIMIT) -> s
     """
     shown = pairs if limit is None else pairs[:limit]
     lines = "\n".join(f"• {what}: {why}" for what, why in shown)
-    tail = f"\n…и ещё {len(pairs) - len(shown)}" if len(pairs) > len(shown) else ""
+    tail = tr("\n…and {0} more", len(pairs) - len(shown)) if len(pairs) > len(shown) else ""
     return lines + tail
 
 
@@ -119,13 +126,13 @@ def settings_message(
     if problems:
         blocks.append("\n".join(f"• {p}" for p in problems))
     if notices:
-        lead = "Заодно вот что стоит знать:\n" if problems else ""
+        lead = tr("Also worth knowing:\n") if problems else ""
         blocks.append(lead + "\n".join(f"• {n}" for n in notices))
     if problems:
-        blocks.append("Программа запустилась, но раскладка может быть неверной.")
-        return SETTINGS_ALARM, "\n\n".join(blocks), True
-    blocks.append("Раскладку это не ломает — программа уже всё учла.")
-    return SETTINGS_NOTICE, "\n\n".join(blocks), False
+        blocks.append(tr("The program has started, but files may be sorted wrongly."))
+        return tr(SETTINGS_ALARM), "\n\n".join(blocks), True
+    blocks.append(tr("Sorting is not affected, the program has already taken it into account."))
+    return tr(SETTINGS_NOTICE), "\n\n".join(blocks), False
 
 
 # Почему «Применить» ничего не двигает. Пустой список перемещений получается
@@ -133,12 +140,11 @@ def settings_message(
 # Поиск того, что переносить, запускает одна кнопка - «🔍 Найти» (4.2.1). До 4.2.0
 # его запускала «🧹 Очистить», и советы окна велели жать её; теперь «Очистить»
 # убирает показанный план, и совет нажать её вёл бы в пустую таблицу.
-FIND_BUTTON = "🔍 Найти"
-FIND_HINT = f"Нажми «{FIND_BUTTON}», чтобы построить план."
+FIND_BUTTON = "Find files"
 
-PLAN_NOT_BUILT = "не строили"
-PLAN_NO_FOLDER = "нет папки"
-PLAN_EMPTY = "пусто"
+PLAN_NOT_BUILT = "not built"
+PLAN_NO_FOLDER = "no folder"
+PLAN_EMPTY = "empty"
 
 
 def nothing_to_apply(state: str) -> tuple[str, str]:
@@ -162,16 +168,15 @@ def nothing_to_apply(state: str) -> tuple[str, str]:
     лишь пустой список.
     """
     if state == PLAN_NO_FOLDER:
-        return ("Папка не найдена",
-                "Папки, которую показывает окно, на диске нет — двигать нечего.\n\n"
-                "Проверь путь: диск мог отключиться, флешку вынуть, а папку "
-                "переименовать или удалить.")
+        return (tr("Folder not found"),
+                tr("The folder shown in the window does not exist, so there is nothing to move.\n\n"
+                   "Check the path: the drive may be disconnected, or the folder was renamed or "
+                   "deleted."))
     if state == PLAN_EMPTY:
-        return ("Двигать нечего",
-                "План построен, и в нём ни одной строки: всё уже лежит по своим "
-                "папкам.\n\nЕсли ждал другого — включи «Переразложить старое». "
-                "Тогда проверятся заново и файлы, разложенные раньше.")
-    return ("Нет плана", f"Сначала нажми «{FIND_BUTTON}».")
+        return (tr("Nothing to move"),
+                tr("Everything is already in its place.\n\nIf you expected something else, turn on "
+                   '"Re-sort old files": it also checks the files sorted earlier.'))
+    return (tr("No plan yet"), tr('Press "{0}" first.', tr(FIND_BUTTON)))
 
 
 def report_title(result) -> str:
@@ -182,8 +187,9 @@ def report_title(result) -> str:
     тревожный значок под словом «Готово». Значок из окна уходит вместе с
     окном, а заголовок остаётся в списке уведомлений Windows.
     """
-    return ("Готово с оговорками"
-            if result.errors or result.notes or result.undo_failed else "Готово")
+    return (tr("Done, with remarks")
+            if (result.errors or result.notes or result.undo_failed or result.kept
+                or result.blocked) else tr("Done"))
 
 
 def report(result, limit: int | None = REPORT_LIMIT) -> str:
@@ -209,13 +215,17 @@ def report(result, limit: int | None = REPORT_LIMIT) -> str:
     вполне определённое: файлы разложены, но вернуть их назад больше нечем —
     «🕘 История» об этой сортировке не знает.
     """
-    parts = [f"Перемещено: {result.moved}, ошибок: {len(result.errors)}"]
+    if result.blocked:
+        return result.blocked
+    parts = [tr("Moved: {0}, errors: {1}", result.moved, len(result.errors))]
     if result.errors:
-        parts.append("Не переехали:\n" + listing(result.errors, limit))
+        parts.append(tr("Did not move:\n") + listing(result.errors, limit))
     if result.notes:
-        parts.append("Легли под другим именем:\n" + listing(result.notes, limit))
+        parts.append(tr("Saved under another name:\n") + listing(result.notes, limit))
+    if result.kept:
+        parts.append(tr("Stayed in place, they are under your exclusions:\n")
+                     + listing(result.kept, limit))
     if result.undo_failed:
         parts.append(
-            "Отменить эту сортировку не выйдет: журнал отмены не записан "
-            f"({result.undo_failed}).")
+            tr("This sort cannot be undone: the undo log was not written ({0}).", result.undo_failed))
     return "\n\n".join(parts)
