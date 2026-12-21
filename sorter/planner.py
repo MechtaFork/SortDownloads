@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from .classifier import classify, explain_category, extension_of
+from .classifier import explain_category, extension_of, match_type
 from .config import (Config, external_3d_extensions, path_3d_reason,
                      usable_3d_path)
 from .exclusions import matcher
@@ -192,7 +192,8 @@ def plan(
     for src in files:
         content = _read_content(src)
         category, reason = explain_category(src.name, content, config)
-        _, file_type, extension = classify(src.name, content, config)
+        extension = extension_of(src.name)
+        file_type = match_type(extension, config.type_map, config.fallback_type)
 
         if goes_by_extension(src.name, config, send_3d_external):
             # Место выбрало расширение, категория тут ни при чём. Причина её

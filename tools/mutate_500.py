@@ -36,13 +36,14 @@ MUTANTS = [
     ("неизвестные исключения не мешают отмене", "sorter/mover.py", "    if config is not None and config.exclusions_unknown:", "    if False:", CORE),
     ("исключённый файл не назван", "sorter/mover.py", "            result.kept.append((str(mv.src), under))\n", "", CORE),
     # --- что подходит под запись
-    ("регистр важен", "sorter/exclusions.py", 'unicodedata.normalize("NFC", name).casefold())', 'unicodedata.normalize("NFC", name))', CORE),
-    ("й из двух знаков - другая буква", "sorter/exclusions.py", 'text = unicodedata.normalize("NFC", unicodedata.normalize("NFC", name).casefold())', "text = name.casefold()", CORE),
+    ("регистр важен", "sorter/exclusions.py", '_lower(unicodedata.normalize("NFC", name)))', 'unicodedata.normalize("NFC", name))', CORE),
+    ("ß считается за два знака", "sorter/exclusions.py", '    return "".join(low if len(low := c.lower()) == 1 else c for c in text)', "    return text.casefold()", CORE),
+    ("й из двух знаков - другая буква", "sorter/exclusions.py", 'text = unicodedata.normalize("NFC", _lower(unicodedata.normalize("NFC", name)))', "text = _lower(name)", CORE),
     ("маска накрывает папки", "sorter/exclusions.py", "            return (self.folder or not self.wild) and any", "            return any", CORE),
     ("имя папки не накрывает содержимое", "sorter/exclusions.py", "            return (self.folder or not self.wild) and any", "            return self.folder and any", CORE),
     ("папка с косой чертой накрывает файл", "sorter/exclusions.py", "            if not self.folder and not is_folder and self.parts[0](names[-1]):", "            if not is_folder and self.parts[0](names[-1]):", CORE),
-    ("скобки - только маска", "sorter/exclusions.py", "    return lambda name: glob.fullmatch(name) is not None or old.match(name) is not None", "    return lambda name: old.match(name) is not None", CORE),
-    ("скобки - только буквально", "sorter/exclusions.py", "    return lambda name: glob.fullmatch(name) is not None or old.match(name) is not None", "    return lambda name: glob.fullmatch(name) is not None", CORE),
+    ("скобки - только маска", "sorter/exclusions.py", "    return lambda name: glob.fullmatch(name) is not None or old.fullmatch(name) is not None", "    return lambda name: old.fullmatch(name) is not None", CORE),
+    ("скобки - только буквально", "sorter/exclusions.py", "    return lambda name: glob.fullmatch(name) is not None or old.fullmatch(name) is not None", "    return lambda name: glob.fullmatch(name) is not None", CORE),
     ("путь-маска заходит в подпапки", "sorter/exclusions.py", "        return not self.wild or (len(names) == size and not is_folder)", "        return True", CORE),
     ("ссылка на папку обходит исключение", "sorter/exclusions.py", "            if real != full:", "            if False:", CORE),
     ("исключение по ссылке не разворачивается", "sorter/exclusions.py", "list(dict.fromkeys([body, _real(body)]))", "[body]", CORE),
@@ -71,6 +72,7 @@ MUTANTS = [
     ("убранное в окне возвращается из файла", "sorter/exclusions.py", "    result = [e for e in disk if not contains(removed, e)]", "    result = list(disk)", CORE),
     ("добавленное в окне теряется", "sorter/exclusions.py", "    return result + [e for e in added if not contains(result, e)]", "    return result", CORE),
     ("установщик затирает rules.json", "installer.iss", 'DestName: "rules.update.json"; ', "", CORE),
+    ("слова ищут и в пустом тексте", "sorter/classifier.py", "        if not source.strip():\n            continue ", "        if False:\n            continue ", CORE),
     # --- окно
     ("исключение ждёт закрытия окна", "sorter/ui_qt.py", "        trouble = self._save_settings()\n        if trouble:\n            self.config.exclusions = before", "        trouble = \"\"\n        if trouble:\n            self.config.exclusions = before", WINDOW),
     ("незаписанное исключение показано", "sorter/ui_qt.py", "            self.config.exclusions = before\n", "", WINDOW),
@@ -109,8 +111,9 @@ def run(where: Path, tests: list[str]) -> bool:
 
 
 def main() -> int:
-    first, last = (int(a) for a in (sys.argv[1:] + ["0", str(len(MUTANTS))])[:2]) if len(sys.argv) != 2 \
-        else (int(sys.argv[1]), len(MUTANTS))
+    asked = [int(a) for a in sys.argv[1:3]]
+    first = asked[0] if asked else 0
+    last = min(asked[1] if len(asked) > 1 else len(MUTANTS), len(MUTANTS))
     copy = Path(tempfile.mkdtemp(prefix="sort-mut-")) / "repo"
     skip = shutil.ignore_patterns(".git", "dist", "release", "build", "__pycache__", "docs")
     shutil.copytree(ROOT, copy, ignore=skip)

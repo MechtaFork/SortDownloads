@@ -313,7 +313,8 @@ def _named_folders(text: str, config: Config) -> list[Path]:
     own = matcher(replace(config, exclusions=[text]))
     root = Path(config.downloads_path)
     try:
-        found = [e for e in root.iterdir() if e.is_dir() and own.folder(e) is not None]
+        with os.scandir(root) as entries:
+            found = [Path(e.path) for e in entries if e.is_dir() and own.folder(e.path) is not None]
     except OSError:
         found = []
     body = clean(text)

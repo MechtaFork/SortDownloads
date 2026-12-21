@@ -36,9 +36,15 @@ _WILD = re.compile(r"[*?]")
 _BAD = re.compile(r'[<>"|\x00-\x1f]')
 
 
+def _lower(text: str) -> str:
+    """Нижний регистр знак в знак, как у файловой системы. `casefold` делает из `ß` два знака, и маска
+    `?` такой файл уже не накрывала бы."""
+    return "".join(low if len(low := c.lower()) == 1 else c for c in text)
+
+
 def _key(name: str) -> str:
     """Имя для сравнения: одна запись буквы, без регистра, без пробелов и точек, которые срежет ФС."""
-    text = unicodedata.normalize("NFC", unicodedata.normalize("NFC", name).casefold())
+    text = unicodedata.normalize("NFC", _lower(unicodedata.normalize("NFC", name)))
     cut = text.strip().rstrip(" .")
     return text if not cut or cut[-1] in "*?" else cut
 
@@ -103,13 +109,14 @@ def _component(text: str, *, name_mask: bool = False):
     if not (name_mask and "[" in key):
         return lambda name: glob.fullmatch(name) is not None
     old = re.compile(fnmatch.translate(key))
-    return lambda name: glob.fullmatch(name) is not None or old.match(name) is not None
+    return lambda name: glob.fullmatch(name) is not None or old.fullmatch(name) is not None
 
 
-def _split(path: str) -> list[str]:
+@lru_cache(maxsize=65536)
+def _split(path: str) -> tuple[str, ...]:
     if path.startswith("\\\\?\\"):
         path = "\\\\" + path[8:] if path[4:8].upper() == "UNC\\" else path[4:]
-    return [_key(p) for p in _SEPARATORS.split(os.path.normpath(path)) if p]
+    return tuple(_key(p) for p in _SEPARATORS.split(os.path.normpath(path)) if p)
 
 
 def _real(path: str) -> str:
@@ -127,7 +134,7 @@ class _Rule:
     wild: bool      # в последнем имени маска - значит, речь о файлах
     parts: tuple    # проверки имён по порядку
 
-    def hits(self, names: list[str], *, is_folder: bool) -> bool:
+    def hits(self, names: tuple[str, ...], *, is_folder: bool) -> bool:
         """`names` - имена от корня до файла (или папки). Для имени корень неважен."""
         if not self.path:
             folders = names if is_folder else names[:-1]
@@ -201,7 +208,6 @@ class Matcher:
     def folder(self, path) -> str | None:
         """Исключение, под которым вся папка целиком."""
         return self._find(path, is_folder=True)
-
 
     def guard(self, path) -> str | None:
         """Можно ли двигать этот файл или папку. У папки проверяем и содержимое: вместе с ней уехал

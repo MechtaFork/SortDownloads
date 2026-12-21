@@ -82,7 +82,9 @@ def saved(home: Path) -> dict:
     ("Учё*\\", ["Учёба/Documents/a.pdf"], ["Учёба.pdf"]),
     ("файл [1].zip", ["файл [1].zip"], ["файл 2.zip"]),
     ("[ab]*.zip", ["a1.zip", "[ab]x.zip"], ["c1.zip"]),
-    ("файл?.txt", ["файл1.txt"], ["файл.txt", "файл12.txt"]),
+    ("файл?.txt", ["файл1.txt", "файлß.txt"], ["файл.txt", "файл12.txt"]),
+    ("STRAẞE.pdf", ["straße.pdf"], ["strasse.pdf"]),
+    ("İ?.zip", ["İ1.zip"], ["i1.zip"]),
     ("Учёба/Documents/*.pdf", ["Учёба/Documents/a.pdf"], ["a.pdf", "Учёба/a.pdf", "Учёба/Documents/x/a.pdf"]),
     ("Учёба\\Documents", ["Учёба/Documents/a.pdf"], ["Учёба/a.pdf", "Медиа/Documents/a.pdf"]),
     ('"отчёт.pdf" ', ["отчёт.pdf"], ["отчёт.txt"]),
@@ -164,10 +166,12 @@ def test_a_picked_file_is_always_covered(home, name):
 
 
 @hyp(max_examples=200, deadline=None, suppress_health_check=[HealthCheck.function_scoped_fixture])
-@given(name=NAME, pattern=st.text(alphabet="ab[]*?!-.zip", min_size=1, max_size=8))
+@given(name=NAME, pattern=st.text(alphabet="abß[]*?!-.zip", min_size=1, max_size=8))
 def test_what_the_old_ignore_covered_stays_covered(home, name, pattern):
     """Перенесённая из rules.json запись защищает не меньше, чем защищала там."""
     from sorter.scanner import _is_ignored
+    if "İ" in name:
+        return      # прежняя версия считала её за два знака, файловая система - за один
     if ex.problem(pattern) or not _is_ignored(name, [pattern]):
         return
     assert ex.matcher(load(home, exclusions=[pattern])).file(home / "загрузки" / name) is not None
@@ -597,3 +601,19 @@ def test_covered_agrees_with_what_the_sort_leaves(home):
         config.exclusions = [entry]
         assert set(files) - set(scan(root, config, deep=True)) == shown, entry
         assert set(kept_by_exclusions(config, deep=True)) == shown, entry
+
+
+def test_rules_are_compiled_once_and_empty_files_are_not_searched(home, monkeypatch):
+    """Три тысячи файлов разбирались 11 секунд: каждое слово правил собиралось заново на каждый файл."""
+    from sorter import classifier
+    classifier._word_pattern.cache_clear()
+    root = home / "загрузки"
+    put(root, *[f"файл {n}.pdf" for n in range(30)], *[f"заметка {n}.txt" for n in range(30)])
+    asked = []
+    real = classifier._in_text
+    monkeypatch.setattr(classifier, "_in_text", lambda w, t: asked.append(t) or real(w, t))
+    config = load(home)
+    build_plan(config)
+    words = sum(len(w) for w in config.categories.values())
+    assert len(asked) == 30 * words, "слова искали и в файлах без текста, или по два раза"
+    assert classifier._word_pattern.cache_info().misses == words
