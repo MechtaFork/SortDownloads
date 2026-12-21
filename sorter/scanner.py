@@ -261,23 +261,25 @@ def _walk_managed(
     return sorted(files)
 
 
-def kept_by_exclusions(config: Config, deep: bool = False) -> list[Path]:
+def kept_by_exclusions(config: Config, deep: bool = False,
+                       problems: list[str] | None = None) -> list[Path]:
     """Файлы, которые эта уборка разобрала бы, если бы не исключения."""
     if not config.exclusions:
         return []
     guard = matcher(config)
-    return [f for f in scan(config.downloads_path, replace(config, exclusions=[]), deep=deep)
+    return [f for f in scan(config.downloads_path, replace(config, exclusions=[]), deep=deep,
+                           problems=problems)
             if guard.file(f) is not None]
 
 
-def reachable(config: Config) -> list[Path]:
+def reachable(config: Config, problems: list[str] | None = None) -> list[Path]:
     """Всё, до чего программа вообще может дотянуться, если исключений нет: для показа в окне."""
     bare = replace(config, exclusions=[])
-    found = scan(config.downloads_path, bare, deep=True)
+    found = scan(config.downloads_path, bare, deep=True, problems=problems)
     outer = config.external_3d.get("path") if isinstance(config.external_3d, dict) else ""
     if usable_3d_path(outer):
         seen = set(found)
-        found += [f for f in scan_3d(outer, bare, deep=True) if f not in seen]
+        found += [f for f in scan_3d(outer, bare, deep=True, problems=problems) if f not in seen]
     return found
 
 

@@ -67,7 +67,7 @@ def language_for(config_path) -> str:
     path = Path(config_path)
     for source in (path, path.with_name(BACKUP_FILENAME)):
         code = (read_quiet(source) or {}).get("language")
-        if code in i18n.LANGUAGES:
+        if isinstance(code, str) and code in i18n.LANGUAGES:
             return code
     return "ru" if path.exists() else i18n.system_language()
 

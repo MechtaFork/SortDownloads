@@ -46,6 +46,8 @@ def _key(name: str) -> str:
 def clean(text: str) -> str:
     """Запись в одном виде: без кавычек и пробелов по краям, косые одинаковые, `\\` на конце - папка."""
     text = text.strip().strip('"').strip()
+    if text.startswith("\\\\?\\"):   # длинный путь: `?` тут не знак маски
+        text = "\\\\" + text[8:] if text[4:8].upper() == "UNC\\" else text[4:]
     if not _SEPARATORS.search(text):
         return text
     folder = text[-1] in "\\/"
@@ -106,7 +108,7 @@ def _component(text: str, *, name_mask: bool = False):
 
 def _split(path: str) -> list[str]:
     if path.startswith("\\\\?\\"):
-        path = path[4:]
+        path = "\\\\" + path[8:] if path[4:8].upper() == "UNC\\" else path[4:]
     return [_key(p) for p in _SEPARATORS.split(os.path.normpath(path)) if p]
 
 
