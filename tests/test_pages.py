@@ -110,6 +110,7 @@ def test_dropping_files_onto_the_page(page, place):
     page.dropEvent(QDropEvent(QPointF(page.rect().center()), Qt.DropAction.CopyAction, data,
                               Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier))
     assert len(page.entries()) == 2 and page.entries()[0] == "клип.mp4"
+    assert not page.edit.acceptDrops(), "файл впишется в поле как file:///"
     text = QMimeData()
     text.setText("клип")
     enter = QDragEnterEvent(page.rect().center(), Qt.DropAction.CopyAction, text, Qt.MouseButton.LeftButton,

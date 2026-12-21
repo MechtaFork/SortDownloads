@@ -36,13 +36,12 @@ SIDE_WIDE, SIDE_NARROW = 208, 62
 
 
 def _asset(name: str) -> Path:
-    """Файл из папки sorter: рядом с модулями, а в сборке - в распакованной папке."""
-    return Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent)) / "sorter" / name
+    """Файл программы: в исходниках - от корня, в сборке - в распакованной папке."""
+    return Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent)) / name
 
 
 def program_icon() -> QIcon:
-    base = Path(sys.executable).parent if getattr(sys, "frozen", False) else Path(__file__).parent.parent
-    return QIcon(str(base / "icon.ico"))
+    return QIcon(str(_asset("icon.ico")))
 
 
 class MainWindow(QWidget):
@@ -98,7 +97,7 @@ class MainWindow(QWidget):
         """Всё содержимое окна. Смена вида и языка строит его заново - так ни одна надпись не отстанет."""
         self.look = Look(self.theme_name())
         self.setWindowTitle(tr("Downloads Sorter"))
-        self.setStyleSheet(theme.sheet(self.look.name, _asset(f"check_{self.look.name}.svg").as_posix()))
+        self.setStyleSheet(theme.sheet(self.look.name, _asset(f"sorter/check_{self.look.name}.svg").as_posix()))
         self._body = QWidget()
         line = QHBoxLayout(self._body)
         line.setContentsMargins(0, 0, 0, 0)

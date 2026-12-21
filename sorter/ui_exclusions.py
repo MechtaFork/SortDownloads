@@ -30,6 +30,7 @@ class ExclusionsPage(QWidget):
         self.edit.setPlaceholderText(tr("Name, mask or folder: report.pdf, *.iso, D:\\Projects\\"))
         self.edit.setAccessibleName(tr("New exclusion"))
         self.edit.setClearButtonEnabled(True)
+        self.edit.setAcceptDrops(False)     # иначе брошенный файл вписался бы сюда как file:///…
         self.edit.textChanged.connect(self._typed)
         self.edit.returnPressed.connect(self.add_typed)
         self.add_btn = button(tr("Add"), self.add_typed, self.look, "plus", "primary")

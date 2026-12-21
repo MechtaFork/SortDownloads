@@ -75,6 +75,7 @@ MUTANTS = [
     ("исключение ждёт закрытия окна", "sorter/ui_qt.py", "        trouble = self._save_settings()\n        if trouble:\n            self.config.exclusions = before", "        trouble = \"\"\n        if trouble:\n            self.config.exclusions = before", WINDOW),
     ("незаписанное исключение показано", "sorter/ui_qt.py", "            self.config.exclusions = before\n", "", WINDOW),
     ("план не следует за списком", "sorter/ui_qt.py", "            self.pages[\"exclusions\"].reload(self.config, select)\n        self.refresh_plan(force=True)", "            self.pages[\"exclusions\"].reload(self.config, select)", WINDOW),
+    ("файл падает в поле ввода", "sorter/ui_exclusions.py", "        self.edit.setAcceptDrops(False)", "        self.edit.setAcceptDrops(True)", WINDOW),
     ("предпросмотра нет", "sorter/ui_exclusions.py", "        files = covered(text, self.files, self.config)\n", "        files = []\n", WINDOW),
     ("Delete не убирает", "sorter/ui_exclusions.py", "        delete.activated.connect(self.remove_selected)\n", "", WINDOW),
     ("брошенная папка - как файл", "sorter/ui_exclusions.py", "if Path(path).is_dir() else ex.for_file(path)", "if False else ex.for_file(path)", WINDOW),

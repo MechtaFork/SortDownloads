@@ -1,12 +1,15 @@
 """Законы вида: читаемый контраст, ничего не обрезано и не наложено - обе темы, оба языка, узкое окно."""
 import itertools
 import re
+from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QPoint, QRect
 from PySide6.QtWidgets import QAbstractButton, QApplication, QLabel, QLineEdit, QTableWidget
 
 from sorter import icons, theme, ui_qt, win_frame
+
+ROOT = Path(__file__).resolve().parent.parent
 
 # (текст, фон, наименьший контраст): обычный текст - 4,5, рамки полей и фокус - 3 (WCAG AA).
 PAIRS = [(t, b, 4.5) for t in ("text", "dim") for b in ("bg", "side", "card", "raised", "select")]
@@ -32,7 +35,12 @@ def test_the_sheet_has_no_unfilled_names_and_both_ticks_exist():
     assert theme.DARK.keys() == theme.LIGHT.keys()
     for name in theme.PALETTES:
         assert "@" not in theme.sheet(name, "x.svg")
-        assert ui_qt._asset(f"check_{name}.svg").is_file()
+        assert ui_qt._asset(f"sorter/check_{name}.svg").is_file()
+    # Всё, что окно берёт с диска, обязано быть и в сборке.
+    spec = next(ROOT.glob("*.spec")).read_text(encoding="utf-8")
+    for name in ("'icon.ico', '.'", "'sorter/check_dark.svg', 'sorter'", "'sorter/check_light.svg', 'sorter'"):
+        assert name in spec
+    assert not ui_qt.program_icon().isNull()
 
 
 def test_every_icon_draws_something(app):

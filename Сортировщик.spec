@@ -5,7 +5,7 @@ a = Analysis(
     ['main.py'],
     pathex=[],
     binaries=[],
-    datas=[('sorter/check_dark.svg', 'sorter'), ('sorter/check_light.svg', 'sorter')],
+    datas=[('icon.ico', '.'), ('sorter/check_dark.svg', 'sorter'), ('sorter/check_light.svg', 'sorter')],
     hiddenimports=['sorter.ui_qt'],
     hookspath=[],
     hooksconfig={},
