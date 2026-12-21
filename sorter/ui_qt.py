@@ -63,7 +63,7 @@ class MainWindow(QWidget):
         self._last_log: Path | None = None
         self.current = "sort"
 
-        self.setMinimumSize(680, 520)
+        self.setMinimumSize(680, 560)
         self.resize(1040, 700)
         self.window_path = self.config_path.with_name("window.json")
         saved = window_file.load(self.window_path)
@@ -285,8 +285,10 @@ class MainWindow(QWidget):
         self._after_look_change()
 
     def _after_look_change(self) -> None:
-        self._save_settings()
+        trouble = self._save_settings()
         self._rebuild()
+        if trouble:
+            self.banner.say("error", tr("The settings were not saved"), trouble)
 
     def _system_theme_changed(self, *_args) -> None:
         if self.config.theme == "system" and self.theme_name() != self.look.name:
@@ -610,9 +612,11 @@ class MainWindow(QWidget):
         log, self._last_log = self._last_log, None
         if log is None:
             return
-        found = [op for op in history.list_operations(log.parent.parent) if op.log_path == log]
+        broken: list[str] = []
+        found = [op for op in history.list_operations(log.parent.parent, broken) if op.log_path == log]
         if not found:
-            self.banner.dismiss()
+            self.banner.say("warn", tr("Nothing to return"),
+                            "\n".join([tr("This sort is no longer in History."), *broken]))
             return
         self._ready_page("history")
         self.pages["history"].undo(found[0])

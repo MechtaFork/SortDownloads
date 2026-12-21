@@ -126,8 +126,6 @@ class Banner(QFrame):
 
     Виды: ok, info, warn, error. Длинный текст прокручивается внутри, действие - одной кнопкой.
     """
-    MAX_TEXT = 150
-
     def __init__(self, look: Look):
         super().__init__(objectName="banner")
         self.kind = self.title = self.text = ""
@@ -190,7 +188,8 @@ class Banner(QFrame):
     def _fit(self) -> None:
         width = max(self._scroll.viewport().width() - 8, 120)
         need = self._text.heightForWidth(width) + 4
-        self._scroll.setFixedHeight(min(need, self.MAX_TEXT))
+        # Не больше седьмой части окна: под сообщением должна остаться видна страница.
+        self._scroll.setFixedHeight(min(need, max(44, self.window().height() // 7)))
 
 
 def columns(left: QWidget, right: QWidget, ratio: tuple[int, int] = (1, 1)) -> QHBoxLayout:

@@ -52,7 +52,11 @@ class HistoryPage(QWidget):
             self.table.put(r, 0, op.when.strftime("%d.%m.%Y %H:%M"), tip=op.when.strftime("%d.%m.%Y %H:%M:%S"))
             self.table.put(r, 1, str(op.count))
         empty = not self.ops
-        self.table.say_when_empty(tr("Nothing here yet"), tr("Sorts of this folder will appear here."))
+        root = self.config.downloads_path
+        if root and Path(root).is_dir():
+            self.table.say_when_empty(tr("Nothing here yet"), tr("Sorts of this folder will appear here."))
+        else:
+            self.table.say_when_empty(tr("Folder not found"), root)
         self.undo_btn.setEnabled(not empty)
         self.hint.setText(
             trn("Unreadable logs: {0}. That sort cannot be undone from here.|"

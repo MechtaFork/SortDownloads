@@ -48,6 +48,7 @@ class ExclusionsPage(QWidget):
         self.shown = Table([tr("File"), tr("Where it is")], stretch=(0, 1))
         self.shown.setAccessibleName(tr("Files that stay in place"))
         self.shown_title = label("", "h2", wrap=True)
+        self.unread = label("", "error", wrap=True)
 
         root = QVBoxLayout(self)
         root.setContentsMargins(24, 20, 24, 20)
@@ -60,9 +61,15 @@ class ExclusionsPage(QWidget):
         root.addLayout(columns(
             column((self.table, 1), row(self.remove_btn, 1)),
             column(self.shown_title, (self.shown, 1)), (1, 1)), stretch=1)
-        root.addWidget(label(tr("Unfinished downloads and service files are skipped without any list: {0}.",
-                                ", ".join(ex.SHIPPED_IGNORE)), "dim", wrap=True))
+        root.addWidget(self.unread)
+        self.footer = label(tr("Unfinished downloads and service files are skipped without any list: {0}.",
+                               ", ".join(ex.SHIPPED_IGNORE)), "dim", wrap=True)
+        root.addWidget(self.footer)
         self.reload()
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self.footer.setVisible(event.size().height() >= 440)    # в низком окне место нужнее спискам
 
     # --- список ---------------------------------------------------------------------
 
@@ -76,7 +83,13 @@ class ExclusionsPage(QWidget):
     def reload(self, config: Config | None = None, select: str = "") -> None:
         """Заново: список из настроек и файлы с диска."""
         self.config = config or self.config
-        self.files = reachable(self.config)
+        unread: list[str] = []
+        self.files = reachable(self.config, problems=unread)
+        # Непрочитанная папка похожа на пустую: «0 файлов» без этой строки был бы неправдой.
+        self.unread.setText(trn("{0} folder could not be read, its files are not in the list.|"
+                                "{0} folders could not be read, their files are not in the list.", len(unread)))
+        self.unread.setToolTip("\n".join(unread))
+        self.unread.setVisible(bool(unread))
         keep = select or self.selected() or ""
         self.table.blockSignals(True)
         self.table.setRowCount(len(self.config.exclusions))
