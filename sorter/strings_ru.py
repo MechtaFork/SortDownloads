@@ -166,7 +166,7 @@ RU = {
     "Nothing to move":
         "Двигать нечего",
     'Everything is already in its place.\n\nIf you expected something else, turn on "Re-sort old files": it also checks the files sorted earlier.':
-        "План построен, и в нём ни одной строки: всё уже лежит по своим папкам.\n\nЕсли ждал другого - включи «Переразложить старое». Тогда проверятся заново и файлы, разложенные раньше.",
+        "Всё уже лежит на своих местах.\n\nЕсли ждал другого - включи «Переразложить старое». Тогда проверятся заново и файлы, разложенные раньше.",
     "No plan yet":
         "Нет плана",
     'Press "{0}" first.':
@@ -277,4 +277,308 @@ RU = {
         "Остались на месте, они под исключениями:\n",
     "Stay in place under your exclusions: {0}":
         "Остаются на месте под исключениями: {0}",
+    "Sorting":
+        "Разбор",
+    "Exclusions":
+        "Исключения",
+    "Rules":
+        "Правила",
+    "History":
+        "История",
+    "Settings":
+        "Настройки",
+    "Help":
+        "Справка",
+    "Downloads\nSorter":
+        "Сортировщик\nзагрузок",
+    "Close the message":
+        "Закрыть сообщение",
+    "Folder to sort":
+        "Папка для разбора",
+    "Choose…":
+        "Выбрать…",
+    "Open the folder":
+        "Открыть папку",
+    "Re-sort old files":
+        "Переразложить старое",
+    "Also check what the program has already sorted, so that new rules\napply to old downloads. Other folders (unpacked archives, games,\nprojects) are never touched.":
+        "Проверить и то, что программа уже разложила, чтобы новые правила\nподействовали на старые загрузки. Чужие папки (распакованные архивы,\nигры, проекты) не трогаются никогда.",
+    "Open the list of exclusions":
+        "Открыть список исключений",
+    "What will move":
+        "Что переедет",
+    "File":
+        "Файл",
+    "Goes to":
+        "Куда",
+    "Why":
+        "Почему",
+    "Shows what would move and where. Moves nothing.":
+        "Покажет, что и куда переедет. Ничего не двигает.",
+    "Move":
+        "Переместить",
+    "Move {0} file|Move {0} files":
+        "Переместить {0} файл|Переместить {0} файла|Переместить {0} файлов",
+    "{0} file moved|{0} files moved":
+        "Перемещён {0} файл|Перемещено {0} файла|Перемещено {0} файлов",
+    "{0} file stays under exclusions|{0} files stay under exclusions":
+        "Под исключениями {0} файл|Под исключениями {0} файла|Под исключениями {0} файлов",
+    "{0} folder could not be read, its files are not in the list.|{0} folders could not be read, their files are not in the list.":
+        "Не прочиталась {0} папка, её файлов в списке нет.|Не прочитались {0} папки, их файлов в списке нет.|Не прочитались {0} папок, их файлов в списке нет.",
+    "Right-click a file to change where it goes or to leave it alone.":
+        "Правая кнопка по файлу: выбрать другое место или не трогать его.",
+    "{0} as {1}":
+        "{0} под именем {1}",
+    "Always put into":
+        "Всегда класть в",
+    "Remove my rule":
+        "Убрать моё правило",
+    "Never touch this file":
+        "Не трогать этот файл",
+    "Open its folder":
+        "Открыть его папку",
+    "Return the files":
+        "Вернуть файлы",
+    "Nothing moves without you":
+        "Без тебя ничего не двигается",
+    "Press \"Find files\" and look at the list. Files move only when you press \"Move\", and every move can be undone.":
+        "Нажми «Найти файлы» и посмотри список. Файлы переедут, только когда нажмёшь «Переместить», и любой перенос можно вернуть.",
+    "Start with new settings":
+        "Начать с новых настроек",
+    "New settings are saved":
+        "Новые настройки записаны",
+    "The damaged file is kept next to them as config.broken.json.":
+        "Испорченный файл лежит рядом под именем config.broken.json.",
+    "The settings were not saved":
+        "Настройки не записались",
+    "The folder did not open":
+        "Папка не открылась",
+    "The rule was not set":
+        "Правило не поставлено",
+    "The rules were not saved":
+        "Правила не записались",
+    "The exclusion list was not saved":
+        "Список исключений не записался",
+    "{0} cannot be read, and the window does not write over it so as not to erase your rules. Fix it in an editor or delete it and try again.":
+        "{0} не читается, и окно не пишет поверх, чтобы не стереть твои правила. Поправь его в редакторе или удали и попробуй ещё раз.",
+    "\"{0}\" is off the list":
+        "«{0}» больше не в списке",
+    "The next sort may move such files.":
+        "Следующий разбор может переложить такие файлы.",
+    "Put it back":
+        "Вернуть в список",
+    "\"{0}\" will stay in place":
+        "«{0}» останется на месте",
+    "Open the list":
+        "Открыть список",
+    "Files and folders from this list always stay where they are. Program updates never change the list.":
+        "Файлы и папки из этого списка всегда остаются на своих местах. Обновления программы список не меняют.",
+    "Name, mask or folder: report.pdf, *.iso, D:\\Projects\\":
+        "Имя, маска или папка: отчёт.pdf, *.iso, D:\\Проекты\\",
+    "New exclusion":
+        "Новое исключение",
+    "Add":
+        "Добавить",
+    "Choose files…":
+        "Выбрать файлы…",
+    "Choose a folder…":
+        "Выбрать папку…",
+    "Never touch":
+        "Не трогать",
+    "Remove from the list":
+        "Убрать из списка",
+    "Where it is":
+        "Где лежит",
+    "Files that stay in place":
+        "Файлы, которые останутся на месте",
+    "The list is empty":
+        "Список пуст",
+    "Type a name above, choose a file, or drop files and folders here.":
+        "Впиши имя выше, выбери файл или перетащи сюда файлы и папки.",
+    "Unfinished downloads and service files are skipped without any list: {0}.":
+        "Недокачанное и служебные файлы пропускаются и без списка: {0}.",
+    "No files match yet":
+        "Пока ничего не подходит",
+    "Covers {0} file right now|Covers {0} files right now":
+        "Сейчас накрывает {0} файл|Сейчас накрывает {0} файла|Сейчас накрывает {0} файлов",
+    "No such files now. The entry will work for the ones that appear later.":
+        "Сейчас таких файлов нет. Запись сработает для тех, что появятся потом.",
+    "Will stay in place with \"{0}\"":
+        "Останутся на месте с «{0}»",
+    "Stay in place because of \"{0}\"":
+        "Остаются на месте из-за «{0}»",
+    "top of the folder":
+        "прямо в папке",
+    "No such files right now.":
+        "Сейчас таких файлов нет.",
+    "Files to leave in place":
+        "Файлы, которые не трогать",
+    "Folder to leave in place":
+        "Папка, которую не трогать",
+    "Every sort is remembered. Choose one to see what moved, and return the files if you need to.":
+        "Каждый разбор запоминается. Выбери нужный, посмотри, что переехало, и верни файлы, если надо.",
+    "Earlier sorts":
+        "Прошлые разборы",
+    "Files of the chosen sort":
+        "Файлы выбранного разбора",
+    "When":
+        "Когда",
+    "Files":
+        "Файлов",
+    "Moved to":
+        "Куда переехал",
+    "Puts the files of the chosen sort back where they were":
+        "Возвращает файлы выбранного разбора туда, где они лежали",
+    "Nothing here yet":
+        "Пока пусто",
+    "Sorts of this folder will appear here.":
+        "Здесь появятся разборы этой папки.",
+    "Unreadable logs: {0}. That sort cannot be undone from here.|Unreadable logs: {0}. Those sorts cannot be undone from here.":
+        "Не читается журналов: {0}. Этот разбор отсюда не вернуть.|Не читается журналов: {0}. Эти разборы отсюда не вернуть.|Не читается журналов: {0}. Эти разборы отсюда не вернуть.",
+    "Not everything returned to its place":
+        "Вернулось не всё",
+    "{0} file is back in its place|{0} files are back in their places":
+        "{0} файл снова на своём месте|{0} файла снова на своих местах|{0} файлов снова на своих местах",
+    "The files could not be returned":
+        "Вернуть файлы не вышло",
+    "A file goes to the first category whose keyword is in its name. Higher in the list - stronger.":
+        "Файл едет в первую категорию, чьё слово есть в его имени. Чем выше в списке, тем сильнее.",
+    "Categories":
+        "Категории",
+    "Keywords":
+        "Ключевые слова",
+    "Keywords of \"{0}\"":
+        "Слова категории «{0}»",
+    "New keyword":
+        "Новое слово",
+    "Add keyword":
+        "Добавить слово",
+    "Remove keyword":
+        "Убрать слово",
+    "Undo the change":
+        "Отменить правку",
+    "New":
+        "Новая",
+    "New category":
+        "Новая категория",
+    "Category name:":
+        "Имя категории:",
+    "Rename the category":
+        "Переименовать категорию",
+    "New name:":
+        "Новое имя:",
+    "Remove the category":
+        "Удалить категорию",
+    "added by you, not shipped with the program":
+        "добавлено тобой, а не пришло с программой",
+    "Added by you, not shipped with the program":
+        "Добавлено тобой, а не пришло с программой",
+    "Will take from the plan: {0} ({1}).":
+        "Заберёт из плана: {0} ({1}).",
+    "The plan has {0} file with this keyword, but it already goes there|The plan has {0} files with this keyword, but they already go there":
+        "В плане {0} файл с этим словом, но едет он туда же|В плане {0} файла с этим словом, но куда они едут, не изменится|В плане {0} файлов с этим словом, но куда они едут, не изменится",
+    "There are no such files in the current plan.":
+        "В текущем плане таких файлов нет.",
+    "3D models":
+        "3D-модели",
+    "Keep 3D models in a separate folder":
+        "Держать 3D-модели в отдельной папке",
+    "Folder for 3D models":
+        "Папка для 3D-моделей",
+    "Files {0} go there, each type into its own folder. While a folder is set, it is kept in order even with the box off; clear the field to stop that.":
+        "Туда едут файлы {0}, каждый тип в свою папку. Пока папка указана, порядок в ней поддерживается и без галочки; чтобы это прекратить, очисти поле.",
+    "Theme":
+        "Вид",
+    "As in Windows":
+        "Как в Windows",
+    "Light":
+        "Светлый",
+    "Dark":
+        "Тёмный",
+    "Language":
+        "Язык",
+    "Your files":
+        "Твои файлы",
+    "Settings, exclusions and your rules are kept here. Updates do not touch them.":
+        "Здесь лежат настройки, исключения и твои правила. Обновления их не трогают.",
+    "Downloads Sorter {0}":
+        "Сортировщик загрузок {0}",
+    "Free and open source. By MechtaFork.":
+        "Бесплатно, код открыт. Автор - MechtaFork.",
+    "Page on GitHub":
+        "Страница на GitHub",
+    "How to use":
+        "Как пользоваться",
+    "The program looks through your downloads and moves each file into a folder like Study \\ Documents: first the category, then the type of file.":
+        "Программа просматривает загрузки и раскладывает файлы по папкам вида Study \\ Documents: сначала категория, потом тип файла.",
+    "1. Check the folder at the top. Usually it is Downloads and there is nothing to change.":
+        "1. Проверь папку сверху. Обычно это Загрузки, и менять ничего не надо.",
+    "2. Press \"Find files\". You will see a list: what will move, where to, and why. Nothing has moved yet.":
+        "2. Нажми «Найти файлы». Появится список: что переедет, куда и почему. Пока ничего не сдвинулось.",
+    "3. If the list looks right, press \"Move\". If you change your mind, press \"Return the files\" in the message at the top, or do it later in History.":
+        "3. Если список верный, нажми «Переместить». Передумаешь - нажми «Вернуть файлы» в сообщении сверху или сделай это позже в Истории.",
+    "Right-click a file in the list to always put it into a category or to never touch it.":
+        "Правой кнопкой по файлу в списке можно всегда класть его в нужную категорию или не трогать совсем.",
+    "\"Re-sort old files\" also checks the files sorted earlier. Use it after changing the rules.":
+        "«Переразложить старое» проверяет и то, что разложено раньше. Пригодится после правки правил.",
+    "The program enters only its own category folders. Unpacked archives, games and projects in Downloads are never taken apart.":
+        "Программа заходит только в свои папки категорий. Распакованные архивы, игры и проекты в Загрузках она не разбирает никогда.",
+    "Everything on this list stays where it is: an ordinary sort, a re-sort of old files and returning files all skip it.":
+        "Всё из этого списка остаётся на месте: его обходят и обычный разбор, и переразбор старого, и возврат файлов.",
+    "report.pdf - a file or a folder with exactly this name. *.iso - every file with this ending. Backup*.zip - names that begin with Backup and end with .zip. The star stands for any characters, the question mark for one.":
+        "отчёт.pdf - файл или папка ровно с таким именем. *.iso - все файлы с таким окончанием. Backup*.zip - имена, которые начинаются на Backup и кончаются на .zip. Звёздочка - любые знаки, вопросительный знак - один.",
+    "Projects\\ - a folder with everything inside. The slash at the end means a folder. You can also write the full path: D:\\Projects\\.":
+        "Проекты\\ - папка со всем, что внутри. Косая черта в конце означает папку. Можно вписать и полный путь: D:\\Проекты\\.",
+    "While you type, the files the entry covers right now are shown on the right. You can also choose files, choose a folder, or drop them onto the page.":
+        "Пока пишешь, рядом видно, какие файлы накрывает запись прямо сейчас. Ещё можно выбрать файлы, выбрать папку или перетащить их на страницу.",
+    "New files are not put into an excluded folder either.":
+        "Новые файлы в исключённую папку тоже не кладутся.",
+    "The list is kept in your settings (config.json), and there is a copy next to it. Program updates do not touch it.":
+        "Список хранится в твоих настройках (config.json), рядом лежит копия. Обновления программы его не трогают.",
+    "A category is a folder and a list of keywords. If a keyword is part of the file name, the file goes to that category. The category higher in the list wins.":
+        "Категория - это папка и список слов. Если слово есть в имени файла, файл едет в эту категорию. Побеждает та, что выше в списке.",
+    "While you type a new keyword, the page shows how many files of the current list it will take.":
+        "Пока пишешь новое слово, видно, сколько файлов из текущего списка оно заберёт.",
+    "Changes are saved at once. \"Undo the change\" goes one step back.":
+        "Правки записываются сразу. «Отменить правку» возвращает на шаг назад.",
+    "Files the program could not recognise go to Others.":
+        "Файлы, которые программа не узнала, едут в Others.",
+    "Every sort is kept here with the list of its files. \"Return the files\" puts them back where they were.":
+        "Здесь хранится каждый разбор со списком файлов. «Вернуть файлы» кладёт их туда, где они лежали.",
+    "If you sorted several times, return the latest sort first.":
+        "Если разборов было несколько, возвращай сначала последний.",
+    "A file that is under an exclusion now stays in place even when you return the rest.":
+        "Файл, который сейчас под исключением, останется на месте, даже если вернуть остальные.",
+    "3D models can go to a separate folder, each type into its own subfolder.":
+        "3D-модели можно складывать в отдельную папку, каждый тип в свою.",
+    "The window can be light, dark, or the same as Windows. The language changes at once, without a restart.":
+        "Окно бывает светлым, тёмным или как в Windows. Язык меняется сразу, без перезапуска.",
+    "Keyboard":
+        "Клавиши",
+    "Command line":
+        "Командная строка",
+    "Сортировщик.exe --cli shows the plan without the window. --apply moves the files, --deep also checks the files sorted earlier, --path D:\\Folder sorts another folder. Exclusions work there as well.":
+        "Сортировщик.exe --cli показывает план без окна. --apply переносит файлы, --deep проверяет и разложенное раньше, --path D:\\Папка разбирает другую папку. Исключения действуют и там.",
+    "Common questions":
+        "Частые вопросы",
+    "A file goes to the wrong place. Right-click it in the list and choose the category, or add a keyword in Rules.":
+        "Файл едет не туда. Нажми на него правой кнопкой в списке и выбери категорию или добавь слово в Правилах.",
+    "A file must not move. Right-click it and choose \"Never touch this file\", or add it in Exclusions.":
+        "Файл нельзя двигать. Нажми на него правой кнопкой и выбери «Не трогать этот файл» или добавь его в Исключениях.",
+    "\"Move\" is off. Press \"Find files\" first; if the list is empty, everything is already in its place.":
+        "«Переместить» не нажимается. Сначала нажми «Найти файлы»; если список пуст, всё уже на своих местах.",
+    "Can files be lost? No: the program only moves files and never overwrites. If the name is taken, the file is saved as \"name (1)\".":
+        "Могут ли файлы пропасть? Нет: программа только переносит и ничего не затирает. Если имя занято, файл ляжет как «имя (1)».",
+    "The settings file is damaged. The program takes your settings and exclusions from the copy and says so. If there is no copy either, it moves nothing until you decide what to do.":
+        "Файл настроек испорчен. Программа возьмёт настройки и исключения из копии и скажет об этом. Если нет и копии, она ничего не двигает, пока ты не решишь, что делать.",
+    "Move the files from the list":
+        "Перенести файлы из списка",
+    "Return the files of the sort just made":
+        "Вернуть файлы последнего разбора",
+    "Choose the folder to sort":
+        "Выбрать папку для разбора",
+    "Help for the open page":
+        "Справка по открытой странице",
+    "Remove the chosen exclusion":
+        "Убрать выбранное исключение",
 }
