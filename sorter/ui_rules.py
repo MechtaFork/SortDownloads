@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import copy
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSize, Qt
 from PySide6.QtWidgets import QInputDialog, QLineEdit, QListWidget, QListWidgetItem, QVBoxLayout, QWidget
 
 from . import user_rules as ur
@@ -33,6 +33,8 @@ class RulesPage(QWidget):
         self.cats.setAccessibleName(tr("Categories"))
         self.cats.currentRowChanged.connect(lambda *_: self._fill_words())
         self.words = QListWidget()
+        for listed in (self.cats, self.words):
+            listed.setIconSize(QSize(16, 16))
         self.words.setAccessibleName(tr("Keywords"))
         self.words.currentRowChanged.connect(lambda *_: self._sync_buttons())
         self.word_edit = QLineEdit()

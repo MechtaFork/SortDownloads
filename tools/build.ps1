@@ -16,7 +16,7 @@ $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 
 $iss = Get-Content -Raw -Encoding UTF8 "installer.iss"
-if ($iss -notmatch "(?m)^#define Version "([0-9.]+)"") { throw "В installer.iss нет #define Version" }
+if ($iss -notmatch '(?m)^#define Version "([0-9.]+)"') { throw "В installer.iss нет #define Version" }
 $version = $Matches[1]
 Write-Host "Версия $version"
 

@@ -293,6 +293,17 @@ def test_an_excluded_empty_folder_is_not_cleaned_up(home):
     assert not (root / "Others").exists()
 
 
+def test_an_excluded_folder_is_not_even_opened(home, monkeypatch):
+    """Внутри может быть сто тысяч файлов или нет прав: обход туда не заходит и не жалуется."""
+    root = home / "загрузки"
+    put(root, "Медиа/Videos/клип.mp4", "Учёба/Documents/отчёт.pdf")
+    config = load(home, exclusions=["Медиа\\", "Documents\\"])
+    opened, real = [], Path.iterdir
+    monkeypatch.setattr(Path, "iterdir", lambda self: opened.append(self.name) or real(self))
+    scan(root, config, deep=True)
+    assert "Учёба" in opened and "Медиа" not in opened and "Documents" not in opened
+
+
 def test_the_3d_folder_obeys_too(home):
     outer = home / "All_3d"
     put(outer, "деталь.stl", "ваза.stl", "stl/старое.obj")
