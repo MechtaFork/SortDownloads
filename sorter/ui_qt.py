@@ -554,7 +554,7 @@ class MainWindow(QWidget):
                            problems=unread, held=held)
         self._show_moves(moves, root)
         kept = len(kept_by_exclusions(self.config, deep=deep, problems=[])) + len(held)
-        self.kept_btn.setText(trn("{0} file stays under exclusions|{0} files stay under exclusions", kept))
+        self.kept_btn.setText(trn("{0} file left out of this sort|{0} files left out of this sort", kept))
         self.plan_state = PLAN_EMPTY if not moves else ""
         self.kept_btn.setVisible(bool(kept))
         if unread:

@@ -4,7 +4,7 @@ import os
 
 import pytest
 from PySide6.QtCore import QEvent, QMimeData, QPointF, Qt, QUrl
-from PySide6.QtGui import QDragEnterEvent, QDropEvent, QShortcut
+from PySide6.QtGui import QDragEnterEvent, QDropEvent, QShortcut, QTextLayout
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QLabel
 
@@ -14,6 +14,7 @@ from sorter import user_rules as ur
 from sorter.config import Config
 from sorter.mover import apply
 from sorter.planner import build_plan
+from sorter.strings_ru import RU
 from sorter.ui_history import HistoryPage
 from sorter.ui_rules import RulesPage
 
@@ -421,6 +422,27 @@ def test_rules_that_were_not_written_stay_as_in_the_file(win, monkeypatch):
 
 
 # --- справка -------------------------------------------------------------------------------------------
+
+def test_a_path_in_the_help_is_never_cut_at_the_drive(app):
+    """«D:» в конце строки и «\\Проекты» в начале следующей: при любой ширине такого разрыва нет."""
+    font = QLabel().font()
+    seen = 0
+    for text in (source for _, _, paragraphs in ui_help.SECTIONS for source in paragraphs):
+        for line in (text, RU.get(text, text)):
+            whole = ui_help.whole_paths(line)
+            assert whole.replace("\u2060", "") == line
+            for width in range(60, 900, 4):
+                layout = QTextLayout(whole, font)
+                layout.beginLayout()
+                while (row := layout.createLine()).isValid():
+                    row.setLineWidth(width)
+                    cut = row.textStart() + row.textLength()
+                    if 0 < cut < len(whole) and whole[:cut].rstrip("\u2060").endswith(":"):
+                        assert not whole[cut:].lstrip("\u2060").startswith("\\"), (width, line)
+                    seen += "\u2060" in whole
+                layout.endLayout()
+    assert seen > 50
+
 
 def test_help_covers_every_page_and_key(win):
     sections = {key for key, *_ in ui_help.SECTIONS}

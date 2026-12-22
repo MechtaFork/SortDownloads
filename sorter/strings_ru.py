@@ -319,8 +319,8 @@ RU = {
         "Переместить {0} файл|Переместить {0} файла|Переместить {0} файлов",
     "{0} file moved|{0} files moved":
         "Перемещён {0} файл|Перемещено {0} файла|Перемещено {0} файлов",
-    "{0} file stays under exclusions|{0} files stay under exclusions":
-        "Под исключениями {0} файл|Под исключениями {0} файла|Под исключениями {0} файлов",
+    "{0} file left out of this sort|{0} files left out of this sort":
+        "Из разбора исключён {0} файл|Из разбора исключены {0} файла|Из разбора исключены {0} файлов",
     "{0} folder could not be read, its files are not in the list.|{0} folders could not be read, their files are not in the list.":
         "Не прочиталась {0} папка, её файлов в списке нет.|Не прочитались {0} папки, их файлов в списке нет.|Не прочитались {0} папок, их файлов в списке нет.",
     "Right-click a file to change where it goes or to leave it alone.":

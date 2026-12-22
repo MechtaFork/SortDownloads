@@ -80,7 +80,7 @@ pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-791 tests, about a minute and a half: the core, both languages, every page and button of the window, both looks at three window sizes. The promises above are laws in the tests. For exclusions, hypothesis builds random folders and random lists and checks the disk after an ordinary sort, a re-sort, a repeated run, an exclusion added halfway, and undo. `python tools/mutate_500.py` breaks the program in 73 ways on a copy and checks that the tests notice every one. `python tools/check_update.py` installs the real previous version into a temporary folder, writes an exclusion into its `rules.json`, installs the new version over it, and checks that the exclusion is alive.
+792 tests, about a minute and a half: the core, both languages, every page and button of the window, both looks at three window sizes. The promises above are laws in the tests. For exclusions, hypothesis builds random folders and random lists and checks the disk after an ordinary sort, a re-sort, a repeated run, an exclusion added halfway, and undo. `python tools/mutate_500.py` breaks the program in 73 ways on a copy and checks that the tests notice every one. `python tools/check_update.py` installs the real previous version into a temporary folder, writes an exclusion into its `rules.json`, installs the new version over it, and checks that the exclusion is alive.
 
 ## Building
 

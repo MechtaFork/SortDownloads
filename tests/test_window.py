@@ -345,7 +345,7 @@ def test_the_row_menu_puts_the_file_under_an_exclusion(env, place):
     assert seen["scans"] == 1
     assert [mv.src.name for mv in win.moves] == ["отчёт.pdf"]
     assert saved(place)["exclusions"] == ["клип.mp4"], "исключение не записано сразу"
-    assert win.kept_btn.text() == "Под исключениями 1 файл" and not win.kept_btn.isHidden()
+    assert win.kept_btn.text() == "Из разбора исключён 1 файл" and not win.kept_btn.isHidden()
     win.do_apply()
     assert (downloads / "клип.mp4").exists()
     win.exclude_file("клип.mp4")

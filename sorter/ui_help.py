@@ -70,13 +70,18 @@ SHORTCUTS = [
 ]
 
 
+def whole_paths(text: str) -> str:
+    """Строка не рвётся между «D:» и «\\»: невидимый соединитель слов внутри пути."""
+    return text.replace(":\\", ":\u2060\\")
+
+
 class HelpPage(QWidget):
     def __init__(self, look: Look | None = None):
         super().__init__(objectName="page")
         self.cards = {}
         for key, title, paragraphs in SECTIONS:
             parts = [label(tr(title), "h2")]
-            parts += [label(tr(p), wrap=True) for p in paragraphs]
+            parts += [label(whole_paths(tr(p)), wrap=True) for p in paragraphs]
             if key == "keys":
                 parts.append(self._keys())
             self.cards[key] = card(*parts)
