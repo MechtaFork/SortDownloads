@@ -85,7 +85,8 @@ def saved(home: Path) -> dict:
     ("файл?.txt", ["файл1.txt", "файлß.txt"], ["файл.txt", "файл12.txt"]),
     ("STRAẞE.pdf", ["straße.pdf"], ["strasse.pdf"]),
     ("İ?.zip", ["İ1.zip"], ["i1.zip"]),
-    ("Учёба/Documents/*.pdf", ["Учёба/Documents/a.pdf"], ["a.pdf", "Учёба/a.pdf", "Учёба/Documents/x/a.pdf"]),
+    ("Учёба/Documents/*.pdf", ["Учёба/Documents/a.pdf"], ["a.pdf", "Учёба/a.pdf", "Учёба/Documents/x/a.pdf",
+                                                       "Учёба/Documents/папка.pdf/a.txt"]),
     ("Учёба\\Documents", ["Учёба/Documents/a.pdf"], ["Учёба/a.pdf", "Медиа/Documents/a.pdf"]),
     ('"отчёт.pdf" ', ["отчёт.pdf"], ["отчёт.txt"]),
 ])
