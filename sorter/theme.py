@@ -32,6 +32,8 @@ def contrast(a: str, b: str) -> float:
     return (high + 0.05) / (low + 0.05)
 
 
+# Начертание у кнопки в состоянии (:checked, :hover...) не менять: ширину Qt считает по обычному, и полужирную
+# надпись срезает. У меню слева место с запасом. Следит tests/test_buttons.py.
 _SHEET = """
 * { font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif; font-size: 14px; color: @text; }
 QWidget#root, QStackedWidget, QWidget#page, QScrollArea, QWidget#scrolled { background: @bg; }
@@ -68,13 +70,13 @@ QPushButton#nav:hover { background: @raised; color: @text; }
 QPushButton#nav:checked { background: @select; color: @text; font-weight: 600; }
 QPushButton#nav:focus { border: 2px solid @link; padding: 9px 11px; }
 QPushButton#choice { padding: 8px 16px; }
-QPushButton#choice:checked { background: @select; border: 2px solid @accent; padding: 7px 15px; font-weight: 600; }
+QPushButton#choice:checked { background: @select; border: 2px solid @accent; padding: 7px 15px; }
 QPushButton#choice:focus { border: 2px solid @link; padding: 7px 15px; }
 
 QLineEdit { placeholder-text-color: @dim; background: @card; border: 1px solid @edge; border-radius: 8px; padding: 8px 10px; min-height: 18px;
     selection-background-color: @accent; selection-color: @on_accent; }
 QLineEdit:focus { border: 2px solid @link; padding: 7px 9px; }
-QCheckBox { spacing: 9px; background: transparent; padding: 3px 0; }
+QCheckBox { spacing: 9px; background: transparent; padding: 3px 0; outline: none; }
 QCheckBox::indicator { width: 18px; height: 18px; border: 1px solid @edge; border-radius: 5px; background: @card; }
 QCheckBox::indicator:hover { border-color: @link; }
 QCheckBox::indicator:focus { border: 2px solid @link; width: 16px; height: 16px; }

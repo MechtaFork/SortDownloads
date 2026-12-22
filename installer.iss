@@ -1,4 +1,4 @@
-#define Version "5.0.0"
+#define Version "5.0.1"
 ; Проверка установки поверх (tools/check_update.py) собирает этот же файл с /DTestBuild: другой AppId,
 ; без записи в реестр, без ярлыков - настоящую установку на этом компьютере она не задевает.
 #ifdef TestBuild

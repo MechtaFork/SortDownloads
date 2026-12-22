@@ -3,6 +3,11 @@
 What changed for the user in each release. The full text of each release, in English and
 Russian, is on the [releases page](https://github.com/MechtaFork/SortDownloads/releases).
 
+## 5.0.1 - unreleased - Button text is never cut
+
+- The chosen button in Settings (language and theme) cut the ends of its text: "Русский" lost its first and last letters. Fixed for every button, in every state, in both languages, at 100, 125, 150 and 175 % display scale.
+- The faint system frame around a focused check box is gone; the box itself shows the focus.
+
 ## 5.0.0 - unreleased - Exclusions that survive updates, and a new window
 
 - **Exclusions.** A page where you name files, masks and folders that must stay in place. While you type, it lists the files the entry covers right now. An excluded file is not moved by a sort, a re-sort, a repeated run, the command line or undo, and nothing is put into an excluded folder.

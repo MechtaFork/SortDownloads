@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parent.parent
 CORE = ["tests/test_exclusions.py"]
 WINDOW = ["tests/test_window.py", "tests/test_pages.py"]
 LOOK = ["tests/test_window_look.py", "tests/test_i18n.py"]
+BUTTONS = ["tests/test_buttons.py"]
 
 # (что сломано, файл, было, стало, чем ловить)
 MUTANTS = [
@@ -99,6 +100,12 @@ MUTANTS = [
     ("сноска давит списки", "sorter/ui_exclusions.py", "        self.footer.setVisible(event.size().height() >= 440)", "        self.footer.setVisible(True)", LOOK),
     ("обновлённая программа заговорила по-английски", "sorter/settings.py", '    return "ru" if path.exists() else i18n.system_language()', "    return i18n.system_language()", LOOK),
     ("одна форма числа", "sorter/i18n.py", "        form = forms[_ru_form(abs(n))]", "        form = forms[2]", LOOK),
+    # --- 5.0.1: надпись цела в каждом состоянии кнопки
+    ('выбранная кнопка полужирная', "sorter/theme.py", 'QPushButton#choice:checked { background: @select; border: 2px solid @accent; padding: 7px 15px; }', 'QPushButton#choice:checked { background: @select; border: 2px solid @accent; padding: 7px 15px; font-weight: 600; }', BUTTONS),
+    ('выбранная кнопка с широкой рамкой', "sorter/theme.py", 'QPushButton#choice:checked { background: @select; border: 2px solid @accent; padding: 7px 15px; }', 'QPushButton#choice:checked { background: @select; border: 2px solid @accent; padding: 7px 24px; }', BUTTONS),
+    ('нажатая кнопка крупнее шрифтом', "sorter/theme.py", 'QPushButton:pressed { background: @select; }', 'QPushButton:pressed { background: @select; font-size: 16px; }', BUTTONS),
+    ('кнопка в фокусе с широкими полями', "sorter/theme.py", 'QPushButton:focus { border: 2px solid @link; padding: 7px 13px; }', 'QPushButton:focus { border: 2px solid @link; padding: 7px 22px; }', BUTTONS),
+    ('системная рамка вокруг флажка', "sorter/theme.py", 'padding: 3px 0; outline: none; }', 'padding: 3px 0; }', BUTTONS),
 ]
 
 
