@@ -3,7 +3,7 @@
 #   pwsh -File tools\build.ps1            # из корня репозитория
 #   pwsh -File tools\build.ps1 -Out D:\x  # ещё и копия готового в папку D:\x
 #
-# Версия берётся из installer.iss (AppVersion) - единственное место, где она
+# Версия берётся из installer.iss (#define Version) - единственное место, где она
 # прописана. Portable собирается из файлов репозитория поимённо, а не из dist\
 # целиком: там могли остаться рабочие файлы (config.json, overrides.json,
 # deepseek_key.txt), которые раздавать нельзя. После сборки архив проверяется на
@@ -16,7 +16,7 @@ $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 
 $iss = Get-Content -Raw -Encoding UTF8 "installer.iss"
-if ($iss -notmatch "(?m)^AppVersion=([0-9.]+)") { throw "В installer.iss нет AppVersion" }
+if ($iss -notmatch '(?m)^#define Version "([0-9.]+)"') { throw "В installer.iss нет #define Version" }
 $version = $Matches[1]
 Write-Host "Версия $version"
 
@@ -40,14 +40,17 @@ if (-not (Test-Path $setup)) { throw "Нет $setup" }
 # Новая папка на каждую сборку: чистить старую не нужно (удалять - только в Корзину).
 $stage = Join-Path $root ("build\portable-$version-" + (Get-Date -Format "yyyyMMdd-HHmmss"))
 New-Item -ItemType Directory -Force $stage | Out-Null
-Copy-Item $exe, "rules.json", "icon.ico", "tools\portable\create_shortcut.bat", "tools\portable\create_shortcut.ps1" $stage
+Copy-Item $exe, "icon.ico", "tools\portable\create_shortcut.bat", "tools\portable\create_shortcut.ps1" $stage
+# Под другим именем: portable распаковывают поверх старой папки, и rules.json с вписанными руками
+# исключениями затирать нельзя - новые правила ставит сама программа (sorter/settings.py).
+Copy-Item "rules.json" (Join-Path $stage "rules.update.json")
 $zip = Join-Path $root "release\SortProgramm-$version-portable.zip"
 Compress-Archive -Force -Path (Join-Path $stage "*") -DestinationPath $zip
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $z = [IO.Compression.ZipFile]::OpenRead($zip)
 $names = $z.Entries | ForEach-Object { $_.FullName }
 $z.Dispose()
-$expected = @("Сортировщик.exe", "rules.json", "icon.ico", "create_shortcut.bat", "create_shortcut.ps1")
+$expected = @("Сортировщик.exe", "rules.update.json", "icon.ico", "create_shortcut.bat", "create_shortcut.ps1")
 $extra = $names | Where-Object { $_ -notin $expected }
 if ($extra) { throw "Лишнее в архиве: $($extra -join ', ')" }
 Write-Host "Готово: $setup"

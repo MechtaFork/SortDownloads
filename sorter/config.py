@@ -21,7 +21,9 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .util import read_text
+from . import exclusions, i18n, settings
+from .i18n import tr
+from .util import quoted, read_text
 
 RULES_FILENAME = "rules.json"
 OVERRIDES_FILENAME = "overrides.json"
@@ -40,7 +42,7 @@ DEFAULT_DOWNLOADS = str(Path.home() / "Downloads")
 # (`main.run_cli`). Сверяться с куском текста, набранным во второй раз, значит
 # однажды не совпасть — ровно та беда, из-за которой общим сделан и
 # `path_3d_reason`.
-NO_DOWNLOADS_PROBLEM = "config.json: папка загрузок не указана."
+NO_DOWNLOADS_PROBLEM = "config.json: the Downloads folder is not set."
 
 # Что относится к правилам, а что к настройкам. Ключи, не попавшие ни туда, ни
 # сюда, сохраняются как есть — чужую правку конфига мы не выбрасываем.
@@ -53,7 +55,8 @@ RULE_KEYS = (
     "fallback_category",
     "fallback_type",
 )
-USER_KEYS = ("downloads_path", "external_3d")
+USER_KEYS = ("downloads_path", "external_3d", "exclusions", "exclusions_adopted",
+             "protected_folders", "language", "theme")
 
 
 _SEPARATORS = re.compile(r"[\\/]")
@@ -194,16 +197,16 @@ def path_3d_reason(raw) -> str:
     if usable_3d_path(raw):
         return ""
     if not raw:
-        return "путь к папке не указан"
+        return tr("the folder path is not set")
     bad = _CONTROL_IN_PATH.search(raw) if isinstance(raw, str) else None
     if bad:
         # Сам символ не печатаем: он невидимый, и строка отчёта от него
         # разъезжается. Называем его так же, как это делает проверка имени
         # папки, — `\x00` вместо ничего.
         shown = repr(bad.group())[1:-1]
-        return (f"в пути есть символ «{shown}», которого файловая система в "
-                "имени не разрешает — по такому пути не создать ни папки")
-    return f"путь «{raw}» неполный — по нему не видно ни диска, ни папки"
+        return (tr('the path contains the character "{0}", which the file system does not allow in '
+                   "names, so no folder can be created there", shown))
+    return tr('the path "{0}" is incomplete: it names neither a drive nor a folder', raw)
 
 
 def extension_key(value) -> str:
@@ -269,7 +272,7 @@ def external_3d_extensions(external_3d) -> set[str]:
     return set(clean_extensions(raw))
 
 
-def folder_name_problem(value: str, noun: str = "имя папки") -> str:
+def folder_name_problem(value: str, noun: str = "folder name") -> str:
     """Почему строка не годится именем папки. Пустая строка — годится.
 
     Категория и тип уходят прямо в `root / категория / тип`, а `Path` устроен
@@ -321,21 +324,22 @@ def folder_name_problem(value: str, noun: str = "имя папки") -> str:
 
     Вложенная категория (`Учёба/2026`) — обычное дело, её не трогаем.
     """
+    noun = tr(noun)
     parts = [p for p in _SEPARATORS.split(value) if p]
     if (not parts or value[0] in "\\/" or ":" in parts[0]  # буква диска
             or ".." in parts or "." in parts):
-        return f"это путь, а не {noun}"
+        return tr("this is a path, not a {0}", noun)
     forbidden = _FORBIDDEN_IN_NAME.search(value)
     if forbidden:
         shown = repr(forbidden.group())[1:-1]  # управляющий символ — как \x01
-        return (f"это не {noun}: символ «{shown}» файловая система в имени "
-                "не разрешает, папка не создастся")
+        return (tr('this is not a {0}: the file system does not allow the character "{1}" in names, '
+                   "so the folder cannot be created", noun, shown))
     if any(not part.strip() or part != part.rstrip(" .") for part in parts):
-        return (f"это не {noun}: хвостовые пробелы и точки файловая система "
-                "отрезает, и папка получится другая")
+        return (tr("this is not a {0}: the file system cuts off trailing spaces and dots, so the "
+                   "folder would get a different name", noun))
     if any(part != part.strip() for part in parts):
-        return (f"это не {noun}: пробел по краю имени файловая система "
-                "сохранит, и папка получится отдельная, а на вид та же самая")
+        return (tr("this is not a {0}: the file system keeps a space at the edge of a name, so there "
+                   "would be a second folder that looks the same", noun))
     return ""
 
 
@@ -359,10 +363,10 @@ def _read_json(path: Path, problems: list[str]) -> dict | None:
     try:
         data = json.loads(read_text(path))
     except (OSError, ValueError) as exc:
-        problems.append(f"{path.name}: не читается ({exc}). Файл пропущен.")
+        problems.append(tr("{0}: cannot be read ({1}). The file was skipped.", path.name, exc))
         return None
     if not isinstance(data, dict):
-        problems.append(f"{path.name}: ожидался объект JSON. Файл пропущен.")
+        problems.append(tr("{0}: a JSON object was expected. The file was skipped.", path.name))
         return None
     return data
 
@@ -379,7 +383,7 @@ def _clean_3d(raw, problems: list[str]) -> dict:
     if not isinstance(raw, dict):
         if raw:
             problems.append(
-                "config.json: external_3d — не объект. Настройка 3D сброшена.")
+                tr("config.json: external_3d is not an object. The 3D setting was reset."))
         # Расширения нужны и здесь. Пустой словарь — это не только «правку
         # руками не разобрали», это ещё и обычный config.json нового
         # пользователя, где ключа `external_3d` нет вовсе. Такой словарь
@@ -403,8 +407,7 @@ def _clean_3d(raw, problems: list[str]) -> dict:
         # случай — список, в котором после чистки не осталось ничего — назван
         # вслух давно и по той же причине.
         problems.append(
-            "config.json: external_3d.extensions — не список. Взят список по "
-            "умолчанию: " + ", ".join(DEFAULT_3D_EXTENSIONS) + ".")
+            tr("config.json: external_3d.extensions is not a list. The default list is used: ") + ", ".join(DEFAULT_3D_EXTENSIONS) + ".")
     cleaned = clean_extensions(extensions) if isinstance(extensions, list) else []
     if not cleaned:
         # Список был, но пригодного в нём не осталось: внутри лежали одни пустые
@@ -418,8 +421,8 @@ def _clean_3d(raw, problems: list[str]) -> dict:
         # пустых строк и обходила стороной случай, где стирать уже нечего.
         if isinstance(extensions, list):
             problems.append(
-                "config.json: external_3d.extensions — ни одного пригодного "
-                "расширения. Взят список по умолчанию: "
+                tr("config.json: external_3d.extensions has no usable extension. The default list is "
+                   "used: ")
                 + ", ".join(DEFAULT_3D_EXTENSIONS) + ".")
         cleaned = list(DEFAULT_3D_EXTENSIONS)
     data["extensions"] = cleaned
@@ -430,7 +433,7 @@ def _clean_3d(raw, problems: list[str]) -> dict:
     path = data.get("path")
     if path is not None and not isinstance(path, str):
         problems.append(
-            "config.json: external_3d.path — не строка. Путь к папке 3D сброшен.")
+            tr("config.json: external_3d.path is not a string. The 3D folder path was reset."))
         data["path"] = ""
     elif isinstance(path, str):
         # Пробелы по краям — та же история, что у папки загрузок, только исход
@@ -453,8 +456,8 @@ def _clean_3d(raw, problems: list[str]) -> dict:
     enabled = data.get("enabled")
     if enabled is not None and not isinstance(enabled, bool):
         problems.append(
-            f"config.json: external_3d.enabled — не «да/нет», а «{enabled}». "
-            "Вынос 3D выключен.")
+            tr('config.json: external_3d.enabled is not true or false but "{0}". The separate 3D '
+               "folder is off.", enabled))
         data["enabled"] = False
     # Галочка стоит, а пути нет — и планировщик ведёт себя ровно так, будто
     # галочки тоже нет: `external_3d_path` без годного пути отдаёт None, и
@@ -469,8 +472,8 @@ def _clean_3d(raw, problems: list[str]) -> dict:
     reason = path_3d_reason(data.get("path"))
     if data.get("enabled") and reason:
         problems.append(
-            f"config.json: вынос 3D включён, но {reason}. "
-            "Модели поедут в обычные категории.")
+            tr("config.json: the separate 3D folder is on, but {0}. Models will go to the usual "
+               "categories.", reason))
     return data
 
 
@@ -498,7 +501,7 @@ def _rule_map(raw, where: str, key: str, problems: list[str]) -> dict[str, list[
     if raw is None:
         return {}
     if not isinstance(raw, dict):
-        problems.append(f"{where}: {key} — не объект. Раздел пропущен.")
+        problems.append(tr("{0}: {1} is not an object. The section was skipped.", where, key))
         return {}
     good: dict[str, list[str]] = {}
     for name, values in raw.items():
@@ -509,10 +512,10 @@ def _rule_map(raw, where: str, key: str, problems: list[str]) -> dict[str, list[
         # файловая система запишет по-своему (см. `folder_name_problem`).
         trouble = folder_name_problem(name)
         if trouble:
-            problems.append(f"{where}: {key} → «{name}» — {trouble}. Пропущено.")
+            problems.append(tr('{0}: {1} → "{2}" - {3}. Skipped.', where, key, name, trouble))
             continue
         if not isinstance(values, list):
-            problems.append(f"{where}: {key} → «{name}» — не список. Пропущено.")
+            problems.append(tr('{0}: {1} → "{2}" is not a list. Skipped.', where, key, name))
             continue
         kept: list[str] = []
         for value in values:
@@ -526,8 +529,8 @@ def _rule_map(raw, where: str, key: str, problems: list[str]) -> dict[str, list[
             # — это приём, способ потребовать границы слова, а не опечатка.
             if not value.strip():
                 problems.append(
-                    f"{where}: {key} → «{name}»: пустая строка вместо слова. "
-                    "Она подходит к любому файлу — пропущена.")
+                    tr('{0}: {1} → "{2}": an empty string instead of a keyword. It matches every '
+                       "file, so it was skipped.", where, key, name))
                 continue
             kept.append(value)
         good[name] = kept
@@ -558,8 +561,7 @@ def _pattern_map(raw, where: str, key: str, problems: list[str]) -> dict[str, li
                 re.compile(expression)
             except re.error as exc:
                 problems.append(
-                    f"{where}: {key} → «{name}»: выражение «{expression}» "
-                    f"не разбирается ({exc}). Пропущено.")
+                    tr('{0}: {1} → "{2}": the expression "{3}" cannot be parsed ({4}). Skipped.', where, key, name, expression, exc))
                 continue
             checked.append(expression)
         good[name] = checked
@@ -588,21 +590,20 @@ def _text_map(
     if raw is None:
         return {}
     if not isinstance(raw, dict):
-        problems.append(f"{where}: {key} — не объект. Раздел пропущен.")
+        problems.append(tr("{0}: {1} is not an object. The section was skipped.", where, key))
         return {}
     good: dict[str, str] = {}
     for name, value in raw.items():
         if not isinstance(name, str) or not isinstance(value, str):
-            problems.append(f"{where}: запись «{name}» — не строка. Пропущена.")
+            problems.append(tr('{0}: the entry "{1}" is not a string. Skipped.', where, name))
             continue
         if folders and not value:
             problems.append(
-                f"{where}: «{name}» → категория не названа. "
-                "Такая запись ничего не решает. Пропущена.")
+                tr('{0}: "{1}" → no category is given. Such an entry decides nothing. Skipped.', where, name))
             continue
-        trouble = folder_name_problem(value, "категория") if folders else ""
+        trouble = folder_name_problem(value, "category") if folders else ""
         if trouble:
-            problems.append(f"{where}: «{name}» → «{value}» — {trouble}. Пропущено.")
+            problems.append(tr('{0}: "{1}" → "{2}" - {3}. Skipped.', where, name, value, trouble))
             continue
         good[name] = value
     return good
@@ -613,7 +614,7 @@ def _text_list(raw, where: str, key: str, problems: list[str]) -> list[str]:
     if raw is None:
         return []
     if not isinstance(raw, list):
-        problems.append(f"{where}: {key} — не список. Раздел пропущен.")
+        problems.append(tr("{0}: {1} is not a list. The section was skipped.", where, key))
         return []
     return [v for v in raw if isinstance(v, str)]
 
@@ -648,9 +649,9 @@ def _trim_managed(names: list[str], where: str, problems: list[str]) -> list[str
             trimmed.append(name)
             continue
         problems.append(
-            f"{where}: managed_folders → «{name}» написана с пробелом по краю. "
-            "С настоящей папкой такое имя не совпадёт никогда"
-            + (f" — взято «{clean}»." if clean else ", и срезать нечего. Пропущено."))
+            tr('{0}: managed_folders → "{1}" has a space at the edge. Such a name never matches a '
+               "real folder", where, name)
+            + (tr(' - "{0}" is used.', clean) if clean else tr(", and nothing is left without it. Skipped.")))
         if clean:
             trimmed.append(clean)
     return trimmed
@@ -665,11 +666,11 @@ def _text(raw, default: str, where: str, key: str, problems: list[str]) -> str:
     if raw is None:
         return default
     if not isinstance(raw, str) or not raw:
-        problems.append(f"{where}: {key} — не строка. Взято «{default}».")
+        problems.append(tr('{0}: {1} is not a string. "{2}" is used.', where, key, default))
         return default
     trouble = folder_name_problem(raw)
     if trouble:
-        problems.append(f"{where}: {key} — {trouble}. Взято «{default}».")
+        problems.append(tr('{0}: {1} - {2}. "{3}" is used.', where, key, trouble, default))
         return default
     return raw
 
@@ -715,14 +716,12 @@ def _drop_frozen_rules(
               if folder_key(category) == folder_key(fallback)]
     if not frozen:
         return overrides
-    shown = ", ".join(f"«{name}»" for name in frozen[:3])
-    tail = f" и ещё {len(frozen) - 3}" if len(frozen) > 3 else ""
+    shown = ", ".join(quoted(name) for name in frozen[:3])
+    tail = tr(" and {0} more", len(frozen) - 3) if len(frozen) > 3 else ""
     notices.append(
-        f"{where}: правила в запасную категорию «{fallback}» пропущены "
-        f"({len(frozen)} шт.: {shown}{tail}). Такое правило ничего не решает — "
-        f"без него файл уедет в «{fallback}» сам, — а в новую категорию "
-        "не пускает никогда. Убери их из файла, чтобы сообщение больше "
-        "не появлялось.")
+        tr('{0}: rules that lead to the fallback category "{1}" were skipped ({2}: {3}{4}). Such a '
+           'rule decides nothing: without it the file goes to "{1}" anyway, and with it the file '
+           "never reaches a new category. Remove them from the file to stop seeing this message.", where, fallback, len(frozen), shown, tail))
     return {name: category for name, category in overrides.items()
             if name not in set(frozen)}
 
@@ -767,13 +766,13 @@ def _check_overridden_patterns(
             clashes.append((name, by_pattern, category))
     if not clashes:
         return
-    shown = ", ".join(f"«{n}» ({p} → {c})" for n, p, c in clashes[:3])
-    tail = f" и ещё {len(clashes) - 3}" if len(clashes) > 3 else ""
+    shown = ", ".join(f"{quoted(n)} ({p} → {c})" for n, p, c in clashes[:3])
+    tail = tr(" and {0} more", len(clashes) - 3) if len(clashes) > 3 else ""
     notices.append(
-        f"{where}: ручное правило спорит с шаблоном ({len(clashes)} шт.): "
-        f"{shown}{tail}. Шаблон узнаёт такой файл по имени наверняка, а правило "
-        "стоит выше и уводит его в другую категорию. Если так и задумано — всё "
-        "в порядке; если нет, убери правило, и файл поедет по шаблону.")
+        tr("{0}: a rule for an exact name disagrees with a pattern ({1}): {2}{3}. The pattern "
+           "recognises such a file by its name, but the rule is stronger and sends it to another "
+           "category. If you meant it, all is well; if not, remove the rule and the pattern will "
+           "decide.", where, len(clashes), shown, tail))
 
 
 def _check_managed(
@@ -821,14 +820,13 @@ def _check_managed(
     """
     if not managed:
         problems.append(
-            f"{where}: managed_folders пуст — своей программа не считает ни "
-            "одну папку. «Переразложить старое» дальше корня загрузок не "
-            "пойдёт, и опустевшие папки останутся лежать.")
+            tr('{0}: managed_folders is empty, so the program considers no folder its own. "Re-sort '
+               'old files" will not go beyond the top of Downloads, and emptied folders will stay.', where))
         return
     known = folder_keys(managed)
     seen: set[str] = set()
-    for kind, verb, names in (("категория", "указана", categories),
-                              ("тип", "указан", types)):
+    for kind, verb, names in ((tr("category"), tr("listed"), categories),
+                              (tr("type"), tr("listed"), types)):
         for name in names:
             for part in _SEPARATORS.split(name):
                 key = folder_key(part)
@@ -836,9 +834,9 @@ def _check_managed(
                     continue
                 seen.add(key)
                 problems.append(
-                    f"{where}: {kind} «{part}» не {verb} в managed_folders. "
-                    "Файлы в неё разложатся, но «Переразложить старое» в эту "
-                    "папку больше не зайдёт и пустой её не уберёт.")
+                    tr('{0}: {1} "{2}" is not {3} in managed_folders. Files will be sorted into it, '
+                       'but "Re-sort old files" will not enter this folder again and will not remove '
+                       "it when it is empty.", where, kind, part, verb))
 
 
 def _check_type_map(
@@ -866,9 +864,8 @@ def _check_type_map(
             if key in seen:
                 if seen[key] != type_name:
                     problems.append(
-                        f"{where}: расширение «{value}» названо и в типе "
-                        f"«{seen[key]}», и в «{type_name}». Работает только "
-                        f"первый — «{seen[key]}».")
+                        tr('{0}: the extension "{1}" is listed both in the type "{2}" and in "{3}". '
+                           'Only the first one works: "{2}".', where, value, seen[key], type_name))
             else:
                 seen[key] = type_name
 
@@ -913,6 +910,17 @@ class Config:
     user_rules: dict = field(default_factory=dict)
     # `my_rules.json` есть, но читать его нельзя: окно не пишет поверх.
     user_rules_unreadable: bool = False
+    # Свои исключения (`exclusions`): эти файлы и папки программа не трогает никогда.
+    exclusions: list[str] = field(default_factory=list)
+    # Список исключений был, но прочитать его не вышло: пока так, не двигаем ничего.
+    exclusions_unknown: bool = False
+    exclusions_adopted: list[str] = field(default_factory=list)
+    language: str = ""
+    theme: str = "system"
+    # Разбор нашёл то, что надо записать в config.json сразу, не дожидаясь закрытия окна.
+    needs_save: bool = False
+    # Исключения, какими они были в файле: точка отсчёта для слияния при записи.
+    _exclusions_on_disk: list[str] = field(default_factory=list)
 
     @classmethod
     def load(cls, path: str | Path, *, user: bool = True) -> "Config":
@@ -939,6 +947,7 @@ class Config:
         # решает по нему интерфейс, и решать он должен до того, как выбрал
         # заголовок (см. `util.settings_message`).
         notices: list[str] = []
+        language = i18n.set_language(settings.language_for(path))
         data = _read_json(path, problems)
         # Файл есть, а разобрать его не вышло. Дальше работаем с пустым
         # словарём, как и раньше, но запись на это место закрываем: там лежит
@@ -948,10 +957,15 @@ class Config:
         settings_unreadable = data is None and path.exists()
         if settings_unreadable:
             problems.append(
-                f"{path.name}: пока файл не починят, окно не будет писать в "
-                "него настройки — иначе то, что в нём лежит, заменится на "
-                "пустое. Поправь его в редакторе или удали, и программа "
-                "создаст новый.")
+                tr("{0}: until the file is repaired, the window will not write settings into it, so "
+                   "that its contents are not replaced with nothing. Fix it in an editor or delete "
+                   "it, and the program will create a new one.", path.name))
+            # Последняя удачная запись лежит рядом - работаем с ней, а не с пустотой.
+            data = settings.read_quiet(path.with_name(settings.BACKUP_FILENAME))
+            if data is not None:
+                problems.append(
+                    tr("Until then the settings and your exclusions come from {0}, the copy of the "
+                       "last successful save.", settings.BACKUP_FILENAME))
         data = data or {}
 
         # Пробелы по краям пути срезаем: поле окна делает это давно, а правку
@@ -970,12 +984,17 @@ class Config:
             # автора, с его папками.
             if path.exists():
                 problems.append(
-                    f"{NO_DOWNLOADS_PROBLEM} "
-                    f"Взята папка по умолчанию: {DEFAULT_DOWNLOADS}")
+                    tr("{0} The default folder is used: {1}",
+                       tr(NO_DOWNLOADS_PROBLEM), DEFAULT_DOWNLOADS))
             downloads = DEFAULT_DOWNLOADS
 
         rules_path = path.with_name(RULES_FILENAME)
         rules = _read_json(rules_path, problems) if rules_path.exists() else None
+        # Установщик принёс новые правила отдельным файлом. Работаем уже по ним, а из прежних
+        # забираем исключения, вписанные руками (`settings`).
+        old_rules = rules or {}
+        update = _read_json(path.with_name(settings.UPDATE_FILENAME), problems)
+        rules = rules if update is None else update
         # Правила лежат в самом config.json — старая установка. Тогда они и есть
         # незнакомые ключи: выбросить их при сохранении значит стереть
         # единственную копию, взять её обратно неоткуда.
@@ -1013,10 +1032,9 @@ class Config:
             stale = [key for key in RULE_KEYS if key in data]
             if stale:
                 problems.append(
-                    f"{path.name}: правила внутри него больше не действуют — "
-                    f"они читаются из {RULES_FILENAME} ({', '.join(stale)}). "
-                    "Строки оставлены как есть: свои правки перенеси в "
-                    f"{RULES_FILENAME}, иначе они не применятся.")
+                    tr("{0}: the rules inside it no longer work, they are read from {1} ({2}). The "
+                       "lines were left as they are: move your changes to {1}, otherwise they will "
+                       "not apply.", path.name, RULES_FILENAME, ', '.join(stale)))
 
         # Разделы разбираются по порядку: жалобы в `problems` должны идти в том
         # же порядке, в каком они лежат в файле, — так их проще искать глазами.
@@ -1028,9 +1046,13 @@ class Config:
                        "managed_folders", problems),
             rules_name, problems)
         ignore = _text_list(rules.get("ignore"), rules_name, "ignore", problems)
+        hand = [v for source in (rules, old_rules, data) if isinstance(source.get("ignore"), list)
+                for v in source["ignore"] if isinstance(v, str)]
+        taken = settings.take_exclusions(path, data, settings_unreadable, ignore, hand,
+                                         problems, notices)
         raw_overrides = _read_json(path.with_name(OVERRIDES_FILENAME), problems)
         overrides = _text_map(
-            raw_overrides, overrides_name, "правила", problems, folders=True)
+            raw_overrides, overrides_name, tr("rules"), problems, folders=True)
         external_3d = _clean_3d(data.get("external_3d"), problems)
         fallback_category = _text(
             rules.get("fallback_category"), "Others",
@@ -1073,10 +1095,10 @@ class Config:
         # рабочая, поэтому жалуемся, только когда пусто везде.
         if not categories and not patterns and not overrides:
             missing = ("" if rules_path.exists()
-                       else f" Файла {RULES_FILENAME} рядом с настройками нет.")
+                       else tr(" There is no {0} next to the settings.", RULES_FILENAME))
             problems.append(
-                "Правил раскладки нет ни одного: ни категорий, ни шаблонов, ни "
-                f"ручных правил. Все файлы уедут в «{fallback_category}»."
+                tr("There is not a single sorting rule: no categories, no patterns, no rules for "
+                   'exact names. Every file will go to "{0}".', fallback_category)
                 + missing)
 
         # Раскладывать по типам не по чему. Раскладка у программы двухэтажная —
@@ -1095,9 +1117,8 @@ class Config:
         # испорченный и отсутствующий.
         if not type_map:
             problems.append(
-                f"{rules_name}: type_map пуст — тип файла определять нечем. "
-                f"Все файлы лягут в «Категория/{fallback_type}», без разбора "
-                "по типам.")
+                tr("{0}: type_map is empty, so file types cannot be told apart. Every file will go "
+                   'to "Category/{1}".', rules_name, fallback_type))
 
         # Расширение, названное в двух типах, работает только в первом. Вторая
         # запись — правило-призрак: на вид рабочая, на деле мёртвая.
@@ -1125,7 +1146,7 @@ class Config:
             patterns=patterns,
             type_map=type_map,
             managed_folders=managed_folders,
-            ignore=ignore,
+            ignore=taken.ignore,
             overrides=overrides,
             external_3d=external_3d,
             fallback_category=fallback_category,
@@ -1137,6 +1158,13 @@ class Config:
             base=base,
             user_rules=edits,
             user_rules_unreadable=user_unreadable,
+            exclusions=list(taken.entries),
+            exclusions_unknown=taken.unknown,
+            exclusions_adopted=taken.adopted,
+            language=language,
+            theme=data.get("theme") if data.get("theme") in settings.THEMES else "system",
+            needs_save=bool(taken.fresh) or update is not None,
+            _exclusions_on_disk=settings.own_exclusions(data),
         )
 
     def save(self, path: str | Path) -> None:
@@ -1171,13 +1199,70 @@ class Config:
         шум при каждом запуске, а редакторы и консольные утилиты последнюю
         строку без перевода показывают склеенной со следующей.
         """
-        if self.settings_unreadable:
+        if self.locked:
             return
+        path = Path(path)
+        # Файл тем временем могли править руками. Исключения сливаем (`exclusions.merge`), чужие
+        # ключи берём новые: окно, открытое с утра, не должно стирать вписанное днём.
+        disk = settings.read_quiet(path)
+        fresh = {k: v for k, v in (disk or {}).items() if k not in USER_KEYS}
+        if disk is not None and "exclusions" in disk:
+            self.exclusions = exclusions.merge(
+                self._exclusions_on_disk, self.exclusions, settings.own_exclusions(disk))
         data = {
             **self.extra,
+            **fresh,
             "downloads_path": self.downloads_path,
             "external_3d": _clean_3d(self.external_3d, []) if self.external_3d else {},
+            "exclusions": list(self.exclusions),
+            "theme": self.theme,
         }
-        Path(path).write_text(
-            json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-        )
+        if self.exclusions_adopted:
+            data["exclusions_adopted"] = list(self.exclusions_adopted)
+        if self.language:
+            data["language"] = self.language
+        backup = path.with_name(settings.BACKUP_FILENAME)
+        if disk is None and path.exists():
+            # Испортили, пока окно было открыто. Поверх не пишем, но и своё не теряем: при
+            # следующем запуске настройки возьмутся из копии.
+            settings.write_atomic(backup, data)
+            return
+        settings.write_atomic(path, data)
+        settings.write_atomic(backup, data)
+        self._exclusions_on_disk = list(self.exclusions)
+        self.needs_save = False
+
+    @property
+    def locked(self) -> bool:
+        """В config.json лежит то, чего программа не поняла: писать поверх нельзя (`start_over`)."""
+        return self.settings_unreadable or self.exclusions_unknown
+
+    def refresh_exclusions(self, path: str | Path) -> None:
+        """Подхватывает исключения, вписанные в config.json, пока окно открыто. Перед планом и переносом."""
+        disk = settings.read_quiet(path)
+        if disk is not None and "exclusions" in disk and not self.locked:
+            listed = settings.own_exclusions(disk)
+            self.exclusions = exclusions.merge(self._exclusions_on_disk, self.exclusions, listed)
+            self._exclusions_on_disk = listed
+
+    def settle(self, path: str | Path) -> None:
+        """Записывает то, что нашёл разбор, и ставит принесённые правила. Звать после `load`.
+
+        Порядок важен: прежний rules.json уходит с места только после того, как исключения из него
+        легли в config.json. Не записалось - всё остаётся как было и повторится при запуске.
+        """
+        if self.locked or not self.needs_save:
+            return
+        try:
+            self.save(path)
+        except OSError:
+            return
+        if not self.needs_save:
+            settings.install_rules(path)
+
+    def start_over(self, path: str | Path) -> None:
+        """Человек решил не чинить испорченный config.json: он остаётся рядом, рядом же - новый."""
+        settings.set_aside(path)
+        self.settings_unreadable = False
+        self.exclusions_unknown = False
+        self.save(path)

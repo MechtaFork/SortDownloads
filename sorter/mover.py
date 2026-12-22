@@ -9,6 +9,8 @@ from pathlib import Path
 
 from .config import Config, folder_key, folder_keys
 from .planner import Move, external_3d_path
+from .exclusions import matcher
+from .i18n import tr
 from .util import read_text
 
 
@@ -30,6 +32,10 @@ class Result:
     # заголовком, и завышал счёт: «Перемещено: 7, ошибок: 1» на семи из семи
     # успешно переехавших файлов.
     undo_failed: str = ""
+    # Файлы под исключением: план их содержал, а двигать нельзя - остались на месте.
+    kept: list[tuple[str, str]] = field(default_factory=list)
+    # Почему не двигали вообще ничего. Пустая строка - двигали.
+    blocked: str = ""
 
 
 def _vacate_first(moves: list[Move]) -> list[Move]:
@@ -145,8 +151,13 @@ def _why_failed(exc: OSError, dst: Path) -> str:
     blocker = _blocked_by(dst)
     if blocker is None:
         return str(exc)
-    return (f"папку «{blocker.name}» не создать — этот путь занят файлом: "
-            f"{blocker}. Переименуй или убери его, и файл переедет.")
+    return (tr('the folder "{0}" cannot be created: a file is in its place: {1}. Rename or remove '
+               "it, and the file will move.", blocker.name, blocker))
+
+
+def exclusions_unknown_reason() -> str:
+    return tr("Nothing was moved: the list of your exclusions could not be read, so the program does "
+              "not know what must stay in place. Repair or delete config.json.")
 
 
 def apply(moves: list[Move], config: Config, dry_run: bool = True) -> Result:
@@ -154,14 +165,27 @@ def apply(moves: list[Move], config: Config, dry_run: bool = True) -> Result:
     if dry_run:
         return result
 
+    # Последний рубеж для исключений: через `apply` проходит любой перенос, кто бы его ни затеял.
+    # План их уже не содержит, но между планом и переносом исключение могли добавить.
+    if config.exclusions_unknown:
+        result.blocked = exclusions_unknown_reason()
+        result.skipped = len(moves)
+        return result
+    guard = matcher(config)
+
     performed: list[dict[str, str]] = []
     for mv in _vacate_first(moves):
+        under = guard.guard(mv.src) or guard.folder(mv.dst.parent)
+        if under is not None:
+            result.kept.append((str(mv.src), under))
+            result.skipped += 1
+            continue
         # Куда файл отведён в сторону, если он занимал путь собственной цели.
         # None — не отводили.
         aside: Path | None = None
         try:
             if not mv.src.exists():
-                raise FileNotFoundError(f"нет файла: {mv.src}")
+                raise FileNotFoundError(tr("no such file: {0}", mv.src))
             source = mv.src
             if mv.src in mv.dst.parents:
                 # Файл занял путь, который надо создать для него же: `Others`
@@ -196,7 +220,7 @@ def apply(moves: list[Move], config: Config, dry_run: bool = True) -> Result:
             if dst != mv.dst:
                 result.notes.append((
                     str(mv.src),
-                    f"в цели уже есть «{mv.dst.name}», положили как «{dst.name}»"))
+                    tr('"{0}" already exists there, saved as "{1}"', mv.dst.name, dst.name)))
             performed.append({"src": str(mv.src), "dst": str(dst)})
             result.moved += 1
         except OSError as exc:
@@ -315,8 +339,11 @@ def _cleanup_emptied(performed: list[dict[str, str]], config: Config) -> None:
     external = external_3d_path(config)
     stop = {root} if external is None else {root, external}
     managed = folder_keys(config.managed_folders)
+    guard = matcher(config)
     for entry in performed:
         folder = Path(entry["src"]).parent
+        if guard.folder(folder) is not None:
+            continue
         while (folder not in stop and folder.is_dir()
                and _is_program_folder(folder, managed, external)):
             try:
@@ -437,13 +464,21 @@ def undo(
         # и открыть его в Блокноте — обычное дело, когда откат чем-то не
         # устроил. Сохранение «в UTF-8 с BOM» после этого делало журнал
         # нечитаемым, а вместе с ним пропадала и запись из «🕘 Истории».
-        return [(str(log_path), f"журнал отмены не читается: {exc}")]
+        return [(str(log_path), tr("the undo log cannot be read: {0}", exc))]
+
+    if config is not None and config.exclusions_unknown:
+        return [(str(log_path), exclusions_unknown_reason())]
+    guard = matcher(config) if config is not None else None
 
     notes: list[tuple[str, str]] = []
     for entry in reversed(entries_of(entries)):
         src, dst = Path(entry["src"]), Path(entry["dst"])
+        under = guard.guard(dst) if guard is not None and dst.exists() else None
+        if under is not None:
+            notes.append((str(dst), tr('stays here: it is under your exclusion "{0}"', under)))
+            continue
         if not dst.exists():
-            notes.append((str(dst), "возвращать нечего: файла тут больше нет"))
+            notes.append((str(dst), tr("nothing to return: the file is no longer here")))
             continue
         source = dst
         if src in dst.parents and config is not None:
@@ -503,8 +538,8 @@ def undo(
                     continue
             notes.append((
                 str(src),
-                f"путь занят папкой «{src.name}» — её создала сортировка, "
-                "сделанная позже. Отмени сначала её, и файл вернётся на место."))
+                tr('the folder "{0}" is in its place, a later sort created it. Undo that sort first, '
+                   "and the file will return.", src.name)))
             continue
         target = src
         if src.exists():
@@ -530,7 +565,7 @@ def undo(
             # называла имя, которого на диске нет, — и это в том самом отчёте,
             # ради которого откат вообще отчитывается.
             if target != src:
-                notes.append((str(src), f"путь занят, вернули как «{target.name}»"))
+                notes.append((str(src), tr('the place is taken, returned as "{0}"', target.name)))
             if settled is not None:
                 settled.append(entry)
             came_back = {"src": str(source), "dst": str(target)}

@@ -25,3 +25,8 @@ my_rules.json
 # Покрытие (coverage run)
 .coverage
 htmlcov/
+# Рабочие файлы рядом с программой
+config.backup.json
+config.broken*.json
+rules.update.json
+rules.previous.json

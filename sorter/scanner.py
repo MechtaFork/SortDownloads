@@ -2,11 +2,15 @@
 from __future__ import annotations
 
 import fnmatch
+import os
+from dataclasses import replace
 from pathlib import Path
 
 from .classifier import extension_of
+from .exclusions import clean, matcher
 from .config import (Config, extension_key, external_3d_extensions,
-                     folder_key, folder_keys, root_folder_keys)
+                     folder_key, folder_keys, root_folder_keys, usable_3d_path)
+from .i18n import tr
 
 
 def _is_ignored(name: str, patterns: list[str]) -> bool:
@@ -30,8 +34,13 @@ def _unreadable(folder: Path, exc: OSError, problems: list[str] | None) -> None:
     """
     if problems is not None:
         problems.append(
-            f"{folder}: папку не удалось прочитать ({exc}). Её файлы в план "
-            "не попали — в этом прогоне программа про них не знает.")
+            tr("{0}: the folder could not be read ({1}). Its files are not in the plan.", folder, exc))
+
+
+def _takeable(entry: Path, config: Config) -> bool:
+    """Файл можно брать в работу: программа его не пропускает и человек не исключал."""
+    return (not _is_ignored(entry.name, config.ignore)
+            and matcher(config).file(entry) is None)
 
 
 def scan(
@@ -87,9 +96,10 @@ def scan(
 
     for entry in entries:
         if entry.is_file():
-            if not _is_ignored(entry.name, config.ignore):
+            if _takeable(entry, config):
                 found.append(entry)
-        elif deep and entry.is_dir() and folder_key(entry.name) in enterable:
+        elif (deep and entry.is_dir() and folder_key(entry.name) in enterable
+              and matcher(config).folder(entry) is None):
             found.extend(_walk_managed(entry, config, visited, problems))
 
     return found
@@ -244,8 +254,72 @@ def _walk_managed(
             continue
         for entry in entries:
             if entry.is_dir():
-                if folder_key(entry.name) in managed:
+                if folder_key(entry.name) in managed and matcher(config).folder(entry) is None:
                     stack.append(entry)
-            elif entry.is_file() and not _is_ignored(entry.name, config.ignore):
+            elif entry.is_file() and _takeable(entry, config):
                 files.append(entry)
     return sorted(files)
+
+
+def kept_by_exclusions(config: Config, deep: bool = False,
+                       problems: list[str] | None = None) -> list[Path]:
+    """Файлы, которые эта уборка разобрала бы, если бы не исключения."""
+    if not config.exclusions:
+        return []
+    guard = matcher(config)
+    return [f for f in scan(config.downloads_path, replace(config, exclusions=[]), deep=deep,
+                           problems=problems)
+            if guard.file(f) is not None]
+
+
+def reachable(config: Config, problems: list[str] | None = None) -> list[Path]:
+    """Всё, до чего программа вообще может дотянуться, если исключений нет: для показа в окне."""
+    bare = replace(config, exclusions=[])
+    found = scan(config.downloads_path, bare, deep=True, problems=problems)
+    outer = config.external_3d.get("path") if isinstance(config.external_3d, dict) else ""
+    if usable_3d_path(outer):
+        seen = set(found)
+        found += [f for f in scan_3d(outer, bare, deep=True, problems=problems) if f not in seen]
+    return found
+
+
+# Сколько файлов папки перечислять: в папке проекта их бывает сто тысяч, а показать нужно, что она та.
+FOLDER_LIMIT = 500
+
+
+def covered(text: str, files: list[Path], config: Config) -> list[Path]:
+    """Какие файлы сейчас защищает эта запись. `files` - `reachable`, собранные один раз.
+
+    У папки перечисляем и то, до чего программа не дотянулась бы сама: человек добавил папку и должен
+    увидеть, что это она, а не «файлов нет».
+    """
+    own = matcher(replace(config, exclusions=[text]))
+    hits = [f for f in files if own.file(f) is not None]
+    seen = set(hits)
+    for folder in _named_folders(text, config):
+        for current, _dirs, names in os.walk(folder):
+            for name in names:
+                path = Path(current) / name
+                if path not in seen:
+                    seen.add(path)
+                    hits.append(path)
+                if len(hits) >= FOLDER_LIMIT:
+                    return hits
+    return hits
+
+
+def _named_folders(text: str, config: Config) -> list[Path]:
+    """Папки прямо в загрузках (или по полному пути), которые накрывает запись."""
+    own = matcher(replace(config, exclusions=[text]))
+    root = Path(config.downloads_path)
+    try:
+        with os.scandir(root) as entries:
+            found = [Path(e.path) for e in entries if e.is_dir() and own.folder(e.path) is not None]
+    except OSError:
+        found = []
+    body = clean(text)
+    if os.path.isabs(body) and os.path.isdir(body) and own.folder(body) is not None:
+        path = Path(body)
+        if path not in found and root != path and path not in root.parents:
+            found.append(path)
+    return found

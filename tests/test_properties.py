@@ -782,6 +782,7 @@ def test_dropped_frozen_rules_are_not_announced_as_a_breakage(tmp_path):
     искать поломку, которой нет, либо перестаёт читать этот список вовсе,
     вместе с настоящими поломками рядом.
     """
+    from sorter.i18n import tr
     from sorter.util import SETTINGS_ALARM, settings_message
 
     config = Config.load(_frozen_rules_case(tmp_path))
@@ -793,7 +794,7 @@ def test_dropped_frozen_rules_are_not_announced_as_a_breakage(tmp_path):
 
     title, text, broken = settings_message(config.problems, config.notices)
     assert not broken, "уведомление объявлено поломкой"
-    assert title != SETTINGS_ALARM, f"заголовок обещает поломку: {title!r}"
+    assert title != tr(SETTINGS_ALARM), f"заголовок обещает поломку: {title!r}"
     assert "неверной" not in text, f"текст пугает неверной раскладкой: {text!r}"
     assert "0001-0250.mp4" in text, "сказали о пропуске, но не назвали строку"
 
@@ -804,6 +805,7 @@ def test_the_startup_report_separates_breakages_from_notices(tmp_path):
     Смешивать их в одном списке нельзя, но и терять уведомление, когда рядом
     есть поломка, тоже: строки в файле остались, и убрать их всё ещё стоит.
     """
+    from sorter.i18n import tr
     from sorter.util import SETTINGS_ALARM, settings_message
 
     config_path = _frozen_rules_case(tmp_path)
@@ -817,7 +819,7 @@ def test_the_startup_report_separates_breakages_from_notices(tmp_path):
     assert config.notices, "правило «в Others» осталось без единого слова"
 
     title, text, broken = settings_message(config.problems, config.notices)
-    assert broken and title == SETTINGS_ALARM
+    assert broken and title == tr(SETTINGS_ALARM)
     assert "Медиа " in text and "0001-0250.mp4" in text, (
         f"половина сказанного потерялась: {text!r}")
 

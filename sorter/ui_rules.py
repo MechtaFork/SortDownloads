@@ -1,96 +1,71 @@
-"""Диалог «Правила раскладки»: категории и их слова из окна.
+"""Страница «Правила»: категории и слова, по которым файл в них попадает.
 
-Диалог правит копию правок и файлов не пишет: «Сохранить» отдаёт правки окну,
-«Отмена» просто закрывается. Запись и перестройка плана — дело окна
-(`GlassWindow._write_rules`), одно место на диалог и контекстное меню.
+Правки ложатся в `my_rules.json` сразу (`save`), отдельной кнопки «Сохранить» нет: забытая, она
+теряла бы работу молча. Вместо неё - «Отменить правку», по шагу назад.
 """
 from __future__ import annotations
 
 import copy
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QFont
-from PySide6.QtWidgets import (
-    QDialog, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QListWidget,
-    QListWidgetItem, QPushButton, QVBoxLayout,
-)
+from PySide6.QtCore import QSize, Qt
+from PySide6.QtWidgets import QInputDialog, QLineEdit, QListWidget, QListWidgetItem, QVBoxLayout, QWidget
 
 from . import user_rules as ur
+from .i18n import tr, trn
+from .ui_kit import Look, button, column, columns, heading, label, row
 
-MINE = "  ✎"
 
+class RulesPage(QWidget):
+    """`save(edits)` пишет правки и отвечает, вышло ли. Без него страница живёт сама по себе."""
 
-class RulesDialog(QDialog):
-    def __init__(self, config, names: list[str], parent=None):
-        super().__init__(parent)
+    def __init__(self, config, names: list[str], look: Look | None = None, save=None):
+        super().__init__(objectName="page")
+        look = look or Look()
         self.config = config
-        # Имена файлов текущего плана: по ним считается, сколько заберёт слово.
+        # Имена файлов из текущего плана: по ним видно, что сделает новое слово.
         self.names = list(names)
         self.edits = ur.norm(copy.deepcopy(config.user_rules))
-        self.setWindowTitle("Правила раскладки")
-        self.resize(680, 460)
+        self.past: list[dict] = []
+        self._save = save
+        self.mine_icon = look.icon("pencil", "link")
 
         self.cats = QListWidget()
+        self.cats.setAccessibleName(tr("Categories"))
         self.cats.currentRowChanged.connect(lambda *_: self._fill_words())
         self.words = QListWidget()
+        for listed in (self.cats, self.words):
+            listed.setIconSize(QSize(16, 16))
+        self.words.setAccessibleName(tr("Keywords"))
+        self.words.currentRowChanged.connect(lambda *_: self._sync_buttons())
         self.word_edit = QLineEdit()
-        self.word_edit.setPlaceholderText("Новое слово для выбранной категории")
+        self.word_edit.setPlaceholderText(tr("New keyword"))
+        self.word_edit.setAccessibleName(tr("New keyword"))
         self.word_edit.textChanged.connect(self._preview_word)
         self.word_edit.returnPressed.connect(self.add_word)
-        self.hint = QLabel("")
-        self.hint.setWordWrap(True)
+        self.hint = label("", "dim", wrap=True)
+        self.words_title = label("", "h2", wrap=True)
 
-        left = QVBoxLayout()
-        left.addWidget(QLabel("Категории (выше — главнее)"))
-        left.addWidget(self.cats, stretch=1)
-        row = QHBoxLayout()
-        for text, slot in (("Добавить", self.add_category),
-                           ("Переименовать", self.rename_category),
-                           ("Удалить", self.remove_category)):
-            button = QPushButton(text)
-            button.clicked.connect(slot)
-            row.addWidget(button)
-        left.addLayout(row)
-
-        right = QVBoxLayout()
-        right.addWidget(QLabel("Слова: достаточно, чтобы слово было частью имени файла"))
-        right.addWidget(self.words, stretch=1)
-        add_row = QHBoxLayout()
-        add_row.addWidget(self.word_edit, stretch=1)
-        add_btn = QPushButton("Добавить слово")
-        add_btn.clicked.connect(self.add_word)
-        add_row.addWidget(add_btn)
-        right.addLayout(add_row)
-        remove_btn = QPushButton("Убрать выбранное слово")
-        remove_btn.clicked.connect(self.remove_word)
-        right.addWidget(remove_btn)
-
-        body = QHBoxLayout()
-        body.addLayout(left, stretch=1)
-        body.addLayout(right, stretch=1)
-
-        footer = QHBoxLayout()
-        footer.addWidget(QLabel(f"{MINE.strip()} — добавлено тобой"))
-        footer.addStretch(1)
-        save = QPushButton("Сохранить")
-        save.clicked.connect(self.accept)
-        cancel = QPushButton("Отмена")
-        cancel.clicked.connect(self.reject)
-        footer.addWidget(save)
-        footer.addWidget(cancel)
+        self.add_btn = button(tr("Add keyword"), self.add_word, look, "plus")
+        self.remove_word_btn = button(tr("Remove keyword"), self.remove_word, look, "trash")
+        self.undo_btn = button(tr("Undo the change"), self.undo_change, look, "undo")
+        self.undo_btn.setEnabled(False)
 
         root = QVBoxLayout(self)
-        root.addLayout(body, stretch=1)
-        root.addWidget(self.hint)
-        root.addLayout(footer)
-
-        # Кнопки QDialog по умолчанию autoDefault: Enter, которого поле слова
-        # не съело до конца, доходит до диалога и нажимает первую из них. В
-        # собранном exe Enter добавлял слово и тут же открывал «Новую
-        # категорию». Enter здесь значит одно — «добавить набранное слово».
-        for button in self.findChildren(QPushButton):
-            button.setAutoDefault(False)
-            button.setDefault(False)
+        root.setContentsMargins(24, 20, 24, 20)
+        root.setSpacing(12)
+        root.addLayout(heading(tr("Rules"), tr(
+            "A file goes to the first category whose keyword is in its name. Higher in the list - stronger.")))
+        root.addLayout(columns(
+            column(label(tr("Categories"), "h2"), (self.cats, 1),
+                   row(button(tr("New"), self.add_category, look, "plus", tip=tr("New category")),
+                       button("", self.rename_category, look, "pencil", tip=tr("Rename the category")),
+                       button("", self.remove_category, look, "trash", tip=tr("Remove the category")), 1)),
+            column(self.words_title, (self.words, 1), row((self.word_edit, 1), self.add_btn),
+                   row(self.remove_word_btn, 1)), (4, 5)), stretch=1)
+        root.addLayout(row((self.hint, 1), self.undo_btn))
+        mark = label()
+        mark.setPixmap(self.mine_icon.pixmap(16, 16))
+        root.addLayout(row(mark, (label(tr("added by you, not shipped with the program"), "dim"), 1)))
         self._fill_categories()
 
     # --- состояние ---
@@ -133,13 +108,11 @@ class RulesDialog(QDialog):
     # --- списки ---
 
     def _item(self, raw: str, mine: bool) -> QListWidgetItem:
-        item = QListWidgetItem(raw + (MINE if mine else ""))
+        item = QListWidgetItem(raw)
         item.setData(Qt.ItemDataRole.UserRole, raw)
         if mine:
-            font = QFont()
-            font.setItalic(True)
-            item.setFont(font)
-            item.setToolTip("Добавлено тобой, а не пришло с программой")
+            item.setIcon(self.mine_icon)
+            item.setToolTip(tr("Added by you, not shipped with the program"))
         return item
 
     def _fill_categories(self, select: str | None = None) -> None:
@@ -160,25 +133,46 @@ class RulesDialog(QDialog):
     def _fill_words(self) -> None:
         self.words.clear()
         name = self.selected()
+        self.words_title.setText(tr('Keywords of "{0}"', name) if name else tr("Keywords"))
         if name is None:
             return
         for word in self.current().categories.get(name, []):
             self.words.addItem(self._item(word, self.is_mine(word)))
         self._preview_word(self.word_edit.text())
+        self._sync_buttons()
+
+    def _sync_buttons(self) -> None:
+        self.remove_word_btn.setEnabled(self.words.currentItem() is not None)
+        self.undo_btn.setEnabled(bool(self.past))
 
     # --- действия ---
 
     def _do(self, fn, *args) -> bool:
         try:
-            self.edits = fn(self.edits, self.config.base, *args)
+            edits = fn(self.edits, self.config.base, *args)
         except ValueError as exc:
             self.hint.setText(str(exc))
             return False
+        return self._keep(edits, self.edits)
+
+    def _keep(self, edits: dict, before: dict | None) -> bool:
+        """Записывает правку. Не записалось - на странице всё остаётся как в файле."""
+        if self._save is not None and not self._save(edits):
+            return False
+        self.edits = edits
+        if before is not None:
+            self.past.append(before)
         self.hint.setText("")
+        self._sync_buttons()
         return True
 
+    def undo_change(self) -> None:
+        if self.past and self._keep(self.past[-1], None):
+            self.past.pop()
+            self._fill_categories()
+
     def add_category(self) -> None:
-        name, ok = QInputDialog.getText(self, "Новая категория", "Имя категории:")
+        name, ok = QInputDialog.getText(self, tr("New category"), tr("Category name:"))
         if ok and self._do(ur.add_category, name):
             self._fill_categories(select=name)
 
@@ -186,7 +180,7 @@ class RulesDialog(QDialog):
         old = self.selected()
         if old is None:
             return
-        new, ok = QInputDialog.getText(self, "Переименовать", "Новое имя:", text=old)
+        new, ok = QInputDialog.getText(self, tr("Rename the category"), tr("New name:"), text=old)
         if ok and self._do(ur.rename_category, old, new):
             self._fill_categories(select=new)
 
@@ -227,8 +221,9 @@ class RulesDialog(QDialog):
             # с ним может и так ехать сюда, или его держит правило или шаблон.
             hits = sum(text.lower() in name.lower() for name in self.names)
             self.hint.setText(
-                f"Файлов с этим словом в плане: {hits}, но куда они едут, не изменится."
-                if hits else "В текущем плане таких файлов нет.")
+                trn("The plan has {0} file with this keyword, but it already goes there|"
+                    "The plan has {0} files with this keyword, but they already go there", hits)
+                if hits else tr("There are no such files in the current plan."))
             return
         parts = ", ".join(f"{k}: {v}" for k, v in moved.most_common())
-        self.hint.setText(f"Заберёт из плана: {sum(moved.values())} ({parts}).")
+        self.hint.setText(tr("Will take from the plan: {0} ({1}).", sum(moved.values()), parts))

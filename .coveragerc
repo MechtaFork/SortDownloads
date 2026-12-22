@@ -1,10 +1,9 @@
-# Покрытие по ветвям (4.2.1). CI: coverage run -m pytest; coverage report.
+# Покрытие по ветвям (5.0.0). CI: coverage run -m pytest; coverage report.
 [run]
 branch = True
 source = sorter
 
 [report]
-# Всё вместе 93 % на 4.2.1; ядро (classifier, config, planner, mover, scanner,
-# history, user_rules, util) 94-100 %, окна (ui_qt.py, ui_rules.py) 78-88 %; окна Tkinter (ui.py) нет с 4.3.0.
+# Всё вместе 97 % на 5.0.0: ядро 94-100 %, окна 82-100 % (docs/coverage-5.0.0.txt).
 fail_under = 90
 show_missing = False

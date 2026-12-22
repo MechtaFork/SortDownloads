@@ -1,0 +1,30 @@
+Name                        Stmts   Miss Branch BrPart  Cover   Missing
+-----------------------------------------------------------------------
+sorter\__init__.py              0      0      0      0   100%
+sorter\classifier.py           96      0     48      0   100%
+sorter\config.py              379      6    156      6    98%   268, 271, 509, 523, 593-594, 1260->exit
+sorter\exclusions.py          178      4     70      2    98%   118, 125-126, 188
+sorter\history.py              67      2     14      0    98%   53-54
+sorter\i18n.py                 30      4      4      0    88%   60-63
+sorter\icons.py                24      0      2      0   100%
+sorter\mover.py               215     12     82      3    95%   126-127, 243->248, 353-354, 374, 393, 497-499, 536-538
+sorter\planner.py             126      4     48      3    96%   56-57, 115, 249, 266->268
+sorter\scanner.py             132      9     56      2    94%   140, 187-189, 204-205, 281-282, 318-319
+sorter\settings.py            126      4     42      1    97%   56-57, 141->138, 175-176
+sorter\strings_ru.py            1      0      0      0   100%
+sorter\theme.py                18      0      2      0   100%
+sorter\ui_exclusions.py       154      0     24      0   100%
+sorter\ui_help.py              37      0      6      0   100%
+sorter\ui_history.py           75      0     14      0   100%
+sorter\ui_kit.py              206      0     36      1    99%   181->exit
+sorter\ui_qt.py               493     10    108      6    97%   145, 251-252, 300, 328-330, 439-440, 578, 636->exit
+sorter\ui_rules.py            168      3     42      7    95%   84->exit, 129->131, 138, 182, 184->exit, 203, 204->exit
+sorter\ui_settings.py          45      0      2      0   100%
+sorter\user_rules.py          381      7    172      8    97%   69->68, 122->125, 126->125, 151->153, 227-228, 247, 323-324, 410, 509
+sorter\util.py                 71      2     22      2    96%   219, 226
+sorter\version.py               2      0      0      0   100%
+sorter\win_frame.py            14      2      2      0    88%   21-22
+sorter\window_file.py          19      2      0      0    89%   31-32
+sorter\window_geometry.py      32      4     12      4    82%   33, 38->34, 40, 56-57
+-----------------------------------------------------------------------
+TOTAL                        3089     75    964     45    97%

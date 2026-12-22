@@ -3,6 +3,22 @@
 What changed for the user in each release. The full text of each release, in English and
 Russian, is on the [releases page](https://github.com/MechtaFork/SortDownloads/releases).
 
+## 5.0.1 - 2026-12-23 - Button text is never cut
+
+- The chosen button in Settings (language and theme) cut the ends of its text: "Русский" lost its first and last letters. Fixed for every button, in every state, in both languages, at 100, 125, 150 and 175 % display scale.
+- The faint system frame around a focused check box is gone; the box itself shows the focus.
+
+## 5.0.0 - 2026-12-23 - Exclusions that survive updates, and a new window
+
+- **Exclusions.** A page where you name files, masks and folders that must stay in place. While you type, it lists the files the entry covers right now. An excluded file is not moved by a sort, a re-sort, a repeated run, the command line or undo, and nothing is put into an excluded folder.
+- Exclusions are kept in `config.json`, which updates never touch. Entries written by hand into `rules.json` by users of earlier versions are moved there on the first start. The installer no longer overwrites `rules.json`: it puts the new rules next to it, and the program swaps them in after your entries are saved.
+- `protected_folders` in `config.json`, which nothing used to read, now works: its folders become exclusions.
+- `config.json` is written atomically, with a copy next to it. If it is damaged, settings and exclusions come from the copy; if there is no copy, nothing is moved until you decide.
+- **New window** with pages: Sorting, Exclusions, Rules, History, Settings, Help. An ordinary resizable Windows frame instead of the fixed glass one, light and dark looks, keyboard shortcuts.
+- **English and Russian.** An updated copy stays Russian; a new one follows Windows.
+- Messages appear as a bar inside the window with "Return the files" right there, instead of dialogs to close. The "move files" box and the confirmation are gone: the list is the preview, and every move can be undone.
+- Rules are saved as you change them, with step-by-step undo.
+
 ## 4.3.0 - 2026-12-13 - One window toolkit, clearer empty states
 
 - The window runs on PySide6 only; the old Tkinter window and its `--tk` switch are gone.

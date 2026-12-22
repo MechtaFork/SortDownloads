@@ -24,7 +24,8 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from .config import folder_key, folder_name_problem, name_key
-from .util import read_text
+from .i18n import tr
+from .util import quoted, read_text
 
 USER_RULES_FILENAME = "my_rules.json"
 VERSION = 1
@@ -32,9 +33,9 @@ VERSION = 1
 MIN_WORD = 2
 
 _SEPARATORS = re.compile(r"[\\/]")
-_UNREADABLE_TAIL = ("Правки из окна не применены; пока файл не починят или не "
-                    "удалят, окно не будет в него писать — иначе они "
-                    "заменились бы пустыми.")
+_UNREADABLE_TAIL = ("Changes made in the window are not applied. Until the file is repaired or "
+                    "deleted, the window will not write into it, so that they are not replaced "
+                    "with nothing.")
 
 
 @dataclass
@@ -101,8 +102,8 @@ def _grow(managed: list[str], name: str) -> None:
 
 
 def _shown(names: list[str]) -> str:
-    head = ", ".join(f"«{n}»" for n in names[:3])
-    return head + (f" и ещё {len(names) - 3}" if len(names) > 3 else "")
+    head = ", ".join(quoted(n) for n in names[:3])
+    return head + (tr(" and {0} more", len(names) - 3) if len(names) > 3 else "")
 
 
 def merge(base: Base, edits: dict, notices: list[str] | None = None) -> Merged:
@@ -194,9 +195,8 @@ def merge(base: Base, edits: dict, notices: list[str] | None = None) -> Merged:
 
     for name, (n_patterns, n_rules) in dropped.items():
         notices.append(
-            f"{USER_RULES_FILENAME}: категория «{name}» удалена — вместе с ней "
-            f"сняты шаблоны ({n_patterns}) и ручные правила из overrides.json "
-            f"({n_rules}).")
+            tr('{0}: the category "{1}" was removed, and with it {2} patterns and {3} rules from '
+               "overrides.json.", USER_RULES_FILENAME, name, n_patterns, n_rules))
 
     skipped = []
     fallback = folder_key(base.fallback_category)
@@ -211,8 +211,7 @@ def merge(base: Base, edits: dict, notices: list[str] | None = None) -> Merged:
         overrides[filename] = target
     if skipped:
         notices.append(
-            f"{USER_RULES_FILENAME}: правила для файлов пропущены — их категории "
-            f"больше нет ({len(skipped)} шт.: {_shown(skipped)}).")
+            tr("{0}: rules for files were skipped, their categories no longer exist ({1}: {2}).", USER_RULES_FILENAME, len(skipped), _shown(skipped)))
 
     return Merged(categories, patterns, overrides, managed)
 
@@ -292,21 +291,20 @@ def read(path, problems: list[str]) -> tuple[dict, bool]:
     try:
         raw = json.loads(read_text(path))
     except (OSError, ValueError) as exc:
-        problems.append(f"{path.name}: не читается ({exc}). {_UNREADABLE_TAIL}")
+        problems.append(tr("{0}: cannot be read ({1}). {2}", path.name, exc, tr(_UNREADABLE_TAIL)))
         return empty(), True
     if not isinstance(raw, dict):
-        problems.append(f"{path.name}: ожидался объект JSON. {_UNREADABLE_TAIL}")
+        problems.append(tr("{0}: a JSON object was expected. {1}", path.name, tr(_UNREADABLE_TAIL)))
         return empty(), True
     version = raw.get("version", VERSION)
     if type(version) is not int or version > VERSION:
         problems.append(
-            f"{path.name}: версия {version!r} незнакома — файл записан более "
-            f"новой программой. {_UNREADABLE_TAIL}")
+            tr("{0}: unknown version {1}, the file was written by a newer program. {2}", path.name, repr(version), tr(_UNREADABLE_TAIL)))
         return empty(), True
     bad: list[str] = []
     edits = _clean(raw, bad)
     if bad:
-        problems.append(f"{path.name}: негодные записи пропущены ({_shown(bad)}).")
+        problems.append(tr("{0}: unusable entries were skipped ({1}).", path.name, _shown(bad)))
     return edits, False
 
 
@@ -340,22 +338,21 @@ def _merged(base: Base, edits: dict) -> Merged:
 def _category(merged: Merged, name) -> str:
     found = _find(merged.categories, name) if isinstance(name, str) else None
     if found is None:
-        raise ValueError(f"Категории «{name}» нет.")
+        raise ValueError(tr('There is no category "{0}".', name))
     return found
 
 
 def _check_name(name, merged: Merged, base: Base, ignore: str | None = None) -> None:
     if not isinstance(name, str) or not name.strip():
-        raise ValueError("Имя категории пустое.")
-    problem = folder_name_problem(name, "имя категории")
+        raise ValueError(tr("The category name is empty."))
+    problem = folder_name_problem(name, "category name")
     if problem:
         raise ValueError(f"«{name}»: {problem}.")
     if folder_key(name) == folder_key(base.fallback_category):
-        raise ValueError(f"«{base.fallback_category}» — запасная категория: туда "
-                         "и так попадает всё неопознанное.")
+        raise ValueError(tr('"{0}" is the fallback category: everything unrecognised goes there anyway.', base.fallback_category))
     existing = _find([n for n in merged.categories if n != ignore], name)
     if existing is not None:
-        raise ValueError(f"Категория «{existing}» уже есть.")
+        raise ValueError(tr('The category "{0}" already exists.', existing))
 
 
 def _origin(base: Base, edits: dict, current: str) -> str | None:
@@ -419,7 +416,7 @@ def rename_category(edits: dict, base: Base, old: str, new: str) -> dict:
     merged = _merged(base, edits)
     current = _category(merged, old)
     if isinstance(new, str) and folder_key(new) == folder_key(current):
-        raise ValueError("Новое имя совпадает со старым.")
+        raise ValueError(tr("The new name is the same as the old one."))
     _check_name(new, merged, base, ignore=current)
     origin = _origin(base, edits, current)
     if origin is not None:
@@ -445,8 +442,7 @@ def remove_category(edits: dict, base: Base, name: str) -> dict:
     # папку, и следующий запуск встречает жалобой. Нашли это свойства
     # (`test_user_rules_props`): из окна раскладку сломать нельзя.
     if len(merged.categories) == 1:
-        raise ValueError(f"«{current}» — последняя категория. Без неё все файлы "
-                         f"уедут в «{base.fallback_category}».")
+        raise ValueError(tr('"{0}" is the last category. Without it every file would go to "{1}".', current, base.fallback_category))
     origin = _origin(base, edits, current)
     if origin is not None:
         _forget_rename(edits, origin)
@@ -473,14 +469,13 @@ def add_word(edits: dict, base: Base, category: str, word: str) -> dict:
     merged = _merged(base, edits)
     current = _category(merged, category)
     if not isinstance(word, str) or len(word.strip()) < MIN_WORD:
-        raise ValueError(f"Слово короче {MIN_WORD} знаков: подстрокой оно "
-                         "зацепит почти любое имя.")
+        raise ValueError(tr("A keyword shorter than {0} characters would match almost any name.", MIN_WORD))
     if _has_word(merged.categories[current], word):
-        raise ValueError(f"Слово «{word}» уже есть в «{current}».")
+        raise ValueError(tr('The keyword "{0}" is already in "{1}".', word, current))
     for other, words in merged.categories.items():
         if other != current and _has_word(words, word):
-            raise ValueError(f"Слово «{word}» уже есть в категории «{other}». "
-                             "Сначала убери его оттуда.")
+            raise ValueError(tr('The keyword "{0}" is already in the category "{1}". Remove it from '
+                                "there first.", word, other))
     edit = _word_edit(edits, current)
     low = word.lower()
     edit["remove"] = [w for w in edit["remove"] if w.lower() != low]
@@ -494,7 +489,7 @@ def remove_word(edits: dict, base: Base, category: str, word: str) -> dict:
     merged = _merged(base, edits)
     current = _category(merged, category)
     if not isinstance(word, str) or not _has_word(merged.categories[current], word):
-        raise ValueError(f"В «{current}» нет слова «{word}».")
+        raise ValueError(tr('There is no keyword "{1}" in "{0}".', current, word))
     edit = _word_edit(edits, current)
     low = word.lower()
     edit["add"] = [w for w in edit["add"] if w.lower() != low]
@@ -507,12 +502,11 @@ def set_file(edits: dict, base: Base, filename: str, category: str) -> dict:
     edits = norm(edits)
     if isinstance(category, str) and folder_key(category) == folder_key(base.fallback_category):
         raise ValueError(
-            f"«{base.fallback_category}» — запасная категория. Правило туда "
-            f"ничего не решает: без него файл уедет в «{base.fallback_category}» "
-            "сам, а в новую категорию уже не попадёт никогда.")
+            tr('"{0}" is the fallback category. A rule leading there decides nothing: the file goes '
+               'to "{0}" anyway, and it would never reach a new category.', base.fallback_category))
     current = _category(_merged(base, edits), category)
     if not isinstance(filename, str) or not filename.strip():
-        raise ValueError("Имя файла пустое.")
+        raise ValueError(tr("The file name is empty."))
     mine = name_key(filename)
     edits["files"] = {f: c for f, c in edits["files"].items() if name_key(f) != mine}
     edits["files"][filename] = current
@@ -522,7 +516,7 @@ def set_file(edits: dict, base: Base, filename: str, category: str) -> dict:
 def clear_file(edits: dict, base: Base, filename: str) -> dict:
     edits = norm(edits)
     if file_rule(edits, filename) is None:
-        raise ValueError(f"Для «{filename}» нет правила из окна.")
+        raise ValueError(tr('There is no rule of yours for "{0}".', filename))
     mine = name_key(filename)
     edits["files"] = {f: c for f, c in edits["files"].items() if name_key(f) != mine}
     return edits

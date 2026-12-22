@@ -4,45 +4,74 @@
 
 # Downloads Sorter
 
-**Sorts the Downloads folder into categories and file types without touching other programs' and games' folders. It shows the plan first, moves second, and every move can be undone.**
+**Puts the Downloads folder in order: every file goes to a category and a type. It shows the list first, moves second, and any move can be undone.**
 
-[Download for Windows](https://github.com/MechtaFork/SortDownloads/releases/latest) &nbsp;·&nbsp; [Русская версия этого файла](README.ru.md)
+[Download for Windows](https://github.com/MechtaFork/SortDownloads/releases/latest) &nbsp;·&nbsp; [На русском](README.ru.md)
 
 [![Status](https://img.shields.io/badge/status-stable-brightgreen)](#) [![Release](https://img.shields.io/github/v/release/MechtaFork/SortDownloads)](https://github.com/MechtaFork/SortDownloads/releases/latest) [![CI](https://github.com/MechtaFork/SortDownloads/actions/workflows/ci.yml/badge.svg)](https://github.com/MechtaFork/SortDownloads/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE) [![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white)](https://www.python.org/) [![PySide6](https://img.shields.io/badge/PySide6-41CD52?logo=qt&logoColor=white)](https://doc.qt.io/qtforpython-6/) [![Built with Claude Code](https://img.shields.io/badge/Built_with-Claude_Code-D97757?logo=claude&logoColor=white)](https://claude.com/claude-code)
 
 Code, tests and docs are written by Claude (Anthropic) in Claude Code. Ideas, testing and decisions - Alexey.
 
-<img src="docs/screenshots/window.png" width="860" alt="The plan: each file, where it goes, and why">
+<img src="docs/screenshots/sorting.png" width="860" alt="The list: each file, where it goes, and why">
 
 </div>
 
-> **The interface is in Russian**, and so is the long write-up, [README.ru.md](README.ru.md), which this file summarises. In the screenshot, «Куда поедет» is where a file will go, and the note in brackets is why: «слово» (a keyword), «шаблон» (a name pattern), «правило» (a rule set for that exact file).
+## How it works
 
-## What it does
+1. **Find files.** You see what would move, where to, and why. Nothing has moved yet.
+2. **Move.** The files go to `Category \ Type`, for example `Study \ Documents`.
+3. Changed your mind? **Return the files** puts them back, right away or later from History.
 
-Files go to `Category / Type / file`, for example `Study / Documents / задачи.pdf`. Category folders have English names: Study, Docs, AI, Dev, Electronics, 3D, Games, Design, Apps, Media, Screenshots and the fallback Others. The category is chosen in a fixed order, and the plan names which step decided it:
+The window speaks English and Russian, has a light and a dark look (or follows Windows), and has help inside (F1).
 
-0. a rule set for this exact file from the window (right click, "always put into…");
-1. hand-written rules for exact names (`overrides.json`);
-2. name patterns: a Blender render is called by its frame range (`0001-0250.mp4`), a screenshot by its date, and neither can be caught by a substring;
-3. keywords, matched as a substring in the name and, with word boundaries, inside `.txt/.md/.csv` files;
-4. the fallback category (`Others`).
+**It moves only what is its own.** An unpacked archive, a game, a project folder: without their neighbours those files are useless, so such folders are never taken apart. The program looks at the top of Downloads and at the category folders it created itself. It never overwrites: if a name is taken, the file is saved as `name (1)`.
 
-«🔍 Найти» (Find) builds the plan and is the only button that searches the folder; pressing it again replaces the shown plan. The old «🧹 Очистить» (Clear) button is gone: it was the plan button under the wrong name. Nothing moves until you press Apply, and every run writes an undo log. The History button lists past runs and rolls back the one you pick; it does not search.
+## Exclusions: files that must stay
 
-**It only moves what is its own.** An unpacked archive, a Minecraft world, a git repository, a program's folder: without their neighbours those files are rubbish, so such folders are never moved or taken apart. The program walks only the Downloads root and the category folders it created itself.
+<img src="docs/screenshots/exclusions.png" width="860" alt="Exclusions: while you type, the files the entry covers are listed">
 
-## Rules from the window
+Write a name (`report.pdf`), a mask (`Backup*.zip`), or a folder (`Projects\`, `D:\Projects\`), choose files, or drop them onto the page. **While you type, the page lists the files the entry covers right now.** You can also right-click a file in the list and choose "Never touch this file".
 
-The **⚙ Правила** (Rules) button opens the list of categories and their keywords: add, rename and remove a category, add and remove a keyword. Right click a row of the plan to always put that file into a category. Nobody has to edit JSON by hand any more.
+An excluded file stays put on every road: an ordinary sort, a re-sort of old files, a repeated run, the command line, and undo. Nothing is put into an excluded folder either.
 
-<img src="docs/screenshots/rules.png" width="640" alt="The rules dialog: before the word is even added, it counts how many planned files it would take">
+The list lives in your settings (`config.json`), and **updates never touch it**. Before 5.0 an exclusion could only be written into `rules.json` by hand, and every update erased it. The first start of 5.0 finds such entries and moves them to the settings by itself. If `config.json` is damaged, the program takes the exclusions from the copy next to it (`config.backup.json`) and says so. If there is no copy, it moves nothing until you decide what to do.
 
-**While you type a keyword, the dialog counts how many files of the current plan it would take and from where.** A greedy keyword is visible before it is saved.
+## Rules
 
-The edits go to **`my_rules.json` next to `config.json`, layered on top of `rules.json`**, not into it. The installer replaces `rules.json` on every update, which is how new categories reach existing installs; an edit written there would last until the next reinstall. `my_rules.json` holds only the differences, so updates still bring new keywords and categories, including into categories you changed. Only what you deleted yourself stays deleted.
+<img src="docs/screenshots/rules.png" width="860" alt="Rules: before the keyword is added, the page counts the files it would take">
 
-The window cannot break the sorting, and this is tested rather than promised: a new or renamed category becomes a folder the program considers its own, the old name stays its own so "re-sort" can still empty it, renaming drags patterns and hand rules along, names are checked the same way the rules file is (paths, forbidden characters, edge spaces, case-insensitive duplicates), and the last category cannot be removed.
+A category is a folder and a list of keywords. Add, rename and remove categories and keywords in the window; while you type a keyword, the page counts how many files of the current list it would take and from where. Changes are saved at once and can be undone step by step.
+
+The category of a file is chosen in this order, and the list says which step decided:
+
+0. your rule for this exact file (right-click, "Always put into");
+1. rules for exact names written by hand (`overrides.json`);
+2. name patterns: a Blender render is called by its frame range, a screenshot by its date;
+3. keywords, in the name and inside `.txt`, `.md`, `.csv` files;
+4. the fallback category, `Others`.
+
+Your changes are kept in `my_rules.json`, separately from the shipped rules, so updates bring new keywords and keep yours.
+
+## Files next to the program
+
+| File | What it is | Update |
+|---|---|---|
+| `config.json` | folders, exclusions, look, language | not touched |
+| `config.backup.json` | copy of the last saved settings | not touched |
+| `my_rules.json` | your categories and keywords | not touched |
+| `overrides.json` | rules for exact names, if you wrote any | not touched |
+| `rules.json` | rules shipped with the program | replaced; the old one stays as `rules.previous.json` |
+
+## Command line
+
+```bash
+Сортировщик.exe --cli                      # show the list, move nothing
+Сортировщик.exe --cli --apply              # move the files
+Сортировщик.exe --cli --deep               # also check the files sorted earlier
+Сортировщик.exe --cli --path "D:\Folder"   # another folder
+```
+
+From source: `pip install -r requirements.txt`, then `python main.py` with the same options.
 
 ## Tests
 
@@ -51,41 +80,11 @@ pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-736 tests, about a minute, covering the scanner, classifier, patterns, planner, mover, config, history, CLI and both windows.
+796 tests, about two minutes: the core, both languages, every page and button of the window, both looks at three window sizes. The promises above are laws in the tests. For exclusions, hypothesis builds random folders and random lists and checks the disk after an ordinary sort, a re-sort, a repeated run, an exclusion added halfway, and undo. `python tools/mutate_500.py` breaks the program in 78 ways on a copy and checks that the tests notice every one. `python tools/check_update.py` installs the real previous version into a temporary folder, writes an exclusion into its `rules.json`, installs the new version over it, and checks that the exclusion is alive.
 
-`tests/test_user_rules_props.py` runs **hypothesis properties** for the rules editor, 150 to 300 random examples each. It builds random program rules and random chains of user actions, successful and refused, with deliberately bad names, and checks the whole contract after every action: no reference to a missing category, every category is a folder of its own, `managed_folders` never shrinks, no keyword lives in two categories, a refused action changes nothing, the file round-trips, edits survive an update of `rules.json`, and a rule for a file beats everything else.
+## Building
 
-Three things were found on the way, and each by a different tool:
-
-- **A property** caught that removing the last category left no rules at all, and the next start greeted the user with "every file will go to Others". The operation now refuses.
-- **A picture of the dialog**, rendered with `QWidget.grab()`, showed "no such files in the plan" for a word that was in the plan; that file simply went to the same category already. The contract held, the text was untrue.
-- **Driving the built exe** showed that Enter in the keyword field added the word and also pressed "add category": `QDialog` buttons are `autoDefault`. Tests had added words by calling a method, never by pressing a key. Now a test presses Enter through `QTest`.
-
-`tests/test_properties.py` holds the older properties over random folders, damaged between steps the way real life damages them: a file grows, a second one with the same name arrives, a folder disappears.
-
-## Running it
-
-```bash
-pip install -r requirements.txt
-python main.py                         # the window
-python main.py --path "D:/Downloads"   # console: show the plan only
-python main.py --path "D:/Downloads" --apply
-python main.py --cli --deep            # re-sort what was sorted before
-```
-
-Ready Windows builds, an installer and a portable zip, are on the [releases page](https://github.com/MechtaFork/SortDownloads/releases/latest). The installer ships no settings of its own: the first start uses your Downloads folder and writes `config.json` itself. The window opens where it was closed and at the same size (`window.json` next to `config.json`); if that monitor is gone, it opens on the one you have.
-
-## Screenshots are generated
-
-`tools/make_screenshots.py` opens the window on an invented Downloads folder in a temporary directory, with the real `rules.json` and none of the author's personal files, and captures the widgets themselves with `QWidget.grab()`. A screen grab would be wrong: a window that just opened can sit behind others, and the shot catches someone else's content.
-
-```bash
-python tools\make_screenshots.py
-```
-
-## Stack
-
-Python · PySide6 · pytest · hypothesis · PyInstaller · Inno Setup
+`pwsh -File tools\build.ps1` makes the exe (PyInstaller), the installer (Inno Setup) and the portable zip. Screenshots for this file are made by `python tools\make_screenshots.py` from an invented Downloads folder.
 
 ## Licence
 

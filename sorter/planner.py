@@ -4,9 +4,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from .classifier import classify, explain_category, extension_of
+from .classifier import explain_category, extension_of, match_type
 from .config import (Config, external_3d_extensions, path_3d_reason,
                      usable_3d_path)
+from .exclusions import matcher
+from .i18n import tr
 from .scanner import scan, scan_3d
 from .util import decode_text
 
@@ -19,7 +21,7 @@ CONTENT_PREVIEW_BYTES = CONTENT_PREVIEW_CHARS * 4
 # Пометка причины для того, что раскладывается по расширению, а не по категории.
 # Место таким файлам выбирает расширение, и говорить о них словами таблицы
 # категорий («слово», «не опознан») значит называть причину, которой не было.
-BY_EXTENSION = "по расширению"
+BY_EXTENSION = "by extension"
 
 
 @dataclass(frozen=True)
@@ -141,9 +143,9 @@ def external_3d_warning(config: Config, send_3d_external: bool) -> str:
         return ""
     if not raw and not send_3d_external:
         return ""
-    tail = ("Модели поедут в обычные категории." if send_3d_external
-            else "Папка 3D не разбирается.")
-    return f"Вынос 3D: {reason}. {tail}"
+    tail = (tr("Models will go to the usual categories.") if send_3d_external
+            else tr("The 3D folder is not sorted."))
+    return tr("Separate 3D folder: {0}. {1}", reason, tail)
 
 
 def goes_by_extension(filename: str, config: Config, send_3d_external: bool) -> bool:
@@ -162,6 +164,7 @@ def plan(
     config: Config,
     send_3d_external: bool = False,
     taken: set[Path] | None = None,
+    held: list[Path] | None = None,
 ) -> list[Move]:
     """План перемещений. Структура: Категория/Тип/файл (без подпапки расширения).
 
@@ -180,6 +183,7 @@ def plan(
     """
     root = Path(config.downloads_path)
     external_path = external_3d_path(config)
+    guard = matcher(config)
 
     if taken is None:
         taken = set()
@@ -188,7 +192,8 @@ def plan(
     for src in files:
         content = _read_content(src)
         category, reason = explain_category(src.name, content, config)
-        _, file_type, extension = classify(src.name, content, config)
+        extension = extension_of(src.name)
+        file_type = match_type(extension, config.type_map, config.fallback_type)
 
         if goes_by_extension(src.name, config, send_3d_external):
             # Место выбрало расширение, категория тут ни при чём. Причина её
@@ -203,6 +208,12 @@ def plan(
 
         if src == dst:
             continue  # уже на месте
+        # Папка под исключением - «не трогай»: из неё не берём, но и не докладываем. Файл остаётся
+        # где лежал, а окно говорит о таких отдельно (`held`).
+        if guard.folder(dst.parent) is not None:
+            if held is not None:
+                held.append(src)
+            continue
 
         chosen.append((src, dst, reason))
 
@@ -222,6 +233,7 @@ def plan_3d_folder(
     files: list[Path],
     config: Config,
     taken: set[Path] | None = None,
+    held: list[Path] | None = None,
 ) -> list[Move]:
     """Раскладка файлов из корня All_3d по подпапкам с именем расширения.
 
@@ -250,6 +262,10 @@ def plan_3d_folder(
         dst = external_path / extension / src.name
         if src == dst:
             continue  # уже в своей подпапке
+        if matcher(config).folder(dst.parent) is not None:
+            if held is not None:
+                held.append(src)
+            continue
         chosen.append((src, dst))
 
     vacating = {src for src, _ in chosen}
@@ -268,6 +284,7 @@ def build_plan(
     send_3d_external: bool = False,
     deep: bool = False,
     problems: list[str] | None = None,
+    held: list[Path] | None = None,
 ) -> list[Move]:
     """Полный план: загрузки + внешняя папка All_3d (всегда по расширениям).
 
@@ -297,10 +314,15 @@ def build_plan(
     зовут для этого именно `build_plan` — значит и жалоба должна выходить
     отсюда, а не оставаться в обходе.
     """
+    # Список исключений не прочитался - значит, неизвестно, чего трогать нельзя. Плана нет.
+    if config.exclusions_unknown:
+        return []
+
     taken: set[Path] = set()
 
     downloads = scan(config.downloads_path, config, deep=deep, problems=problems)
-    moves = plan(downloads, config, send_3d_external=send_3d_external, taken=taken)
+    moves = plan(downloads, config, send_3d_external=send_3d_external, taken=taken,
+                 held=held)
 
     external_path = external_3d_path(config)
     if external_path is not None:
@@ -311,6 +333,6 @@ def build_plan(
         loose = [f for f in scan_3d(external_path, config, deep=deep,
                                     problems=problems)
                  if f not in planned]
-        moves += plan_3d_folder(loose, config, taken=taken)
+        moves += plan_3d_folder(loose, config, taken=taken, held=held)
 
     return moves

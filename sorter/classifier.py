@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 
 from .config import Config, extension_key, name_key
 
@@ -14,11 +15,11 @@ _DEDUP_SUFFIX = re.compile(r"\s*\(\d+\)$")
 # слово, найденное внутри текстового файла, глазами не проверить — в имени его
 # нет. Это единственная причина, которую нельзя перепроверить, глядя на строку
 # плана, поэтому она и названа отдельно.
-BY_RULE = "правило"
-BY_PATTERN = "шаблон"
-BY_WORD = "слово"
-BY_CONTENT = "слово в файле"
-UNKNOWN = "не опознан"
+BY_RULE = "your rule"
+BY_PATTERN = "name pattern"
+BY_WORD = "keyword"
+BY_CONTENT = "keyword in the text"
+UNKNOWN = "not recognised"
 
 
 def base_name(filename: str) -> str:
@@ -151,10 +152,16 @@ def _in_text(word: str, text: str) -> bool:
     (`-fon.`, `счёт-`, `pla0`), границу несёт в себе, и требовать вторую
     значило бы запретить его вовсе.
     """
+    return _word_pattern(word).search(text) is not None
+
+
+@lru_cache(maxsize=8192)
+def _word_pattern(word: str) -> re.Pattern:
+    """Слов в правилах сотни, файлов тысячи: собирать выражение заново на каждую пару - секунды."""
     head = r"(?<![^\W\d_])" if word[:1].isalpha() else ""
     last = word[-1:]
     tail = r"(?![^\W\d_])" if last.isalpha() and last.isascii() else ""
-    return re.search(head + re.escape(word) + tail, text) is not None
+    return re.compile(head + re.escape(word) + tail)
 
 
 def find_category(
@@ -196,6 +203,8 @@ def find_category(
     name = filename.lower()
     body = content.lower()
     for source, in_name in ((name, True), (body, False)):
+        if not source.strip():
+            continue    # содержимого нет у всего, кроме txt, md и csv
         for category, keywords in categories.items():
             for word in keywords:
                 word = word.lower()
